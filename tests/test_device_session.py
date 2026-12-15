@@ -268,6 +268,23 @@ def test_session_speed_bps_tracking():
     s.close()
 
 
+def test_session_queues_8000_rx_frames():
+    # P3.8 throughput: one 8000-line RX burst must queue completely
+    # (parser + queue path), then drain one by one.
+    blob = b"".join(
+        f"t1{i % 0x800:03X}1{i & 0xFF:02X}0000\r".encode()
+        for i in range(8000))
+    extra = {b"C1\r": blob + b"\r"}
+    s = connected_session(extra=extra)
+    s.open_channel(1)
+    s.close_channel(1)  # C1 -> blob queues, trailing CR is the ack
+    count = 0
+    while s.receive(timeout=1.0) is not None:
+        count += 1
+    assert count == 8000
+    s.close()
+
+
 # ------------------------------------------------------------- receive
 
 def test_receive_returns_interleaved_frame():

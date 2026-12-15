@@ -20,6 +20,7 @@ from .harness import (
     identity_dict,
 )
 from .models import CanFrame
+from .selftest import run_loopback
 from .traces import frames_to_trace, write_trace
 
 if TYPE_CHECKING:
@@ -254,3 +255,24 @@ def register_device_tools(server: "MCPServer",
         if reset:
             session.stats.reset()
         return {"stats": session.stats.snapshot()}
+
+    @server.tool()
+    @guard
+    def selftest(speed_index: int = 10, repeat: int = 3,
+                 frame_id: int = 0x123, data_hex: str = "DEADBEEF",
+                 timeout: float = 2.0, terminator: bool = True) -> dict:
+        """CH1<->CH2 loopback self-test (P3.7).
+
+        Closes and reconfigures both channels (equal speed, optional
+        terminators), transmits on CH1, and verifies the frames echo
+        back on CH2. Requires the loopback cable; reports pass/fail
+        plus diagnostics for cable/terminator/bitrate problems.
+        """
+        session = state.require_session()
+        report = run_loopback(
+            session, speed_index=speed_index, frame_id=frame_id,
+            data=bytes.fromhex(data_hex), repeat=repeat,
+            timeout=timeout, terminator=terminator)
+        return {"passed": report.passed, "sent": report.sent,
+                "matched": report.matched,
+                "diagnostics": list(report.diagnostics)}

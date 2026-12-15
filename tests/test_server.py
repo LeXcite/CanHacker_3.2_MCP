@@ -392,6 +392,34 @@ def test_filter_configure_programs_device():
     assert b"f000000007FF\r" in transport.writes
 
 
+# ------------------------------------------------------ selftest (P3.7)
+
+
+def test_selftest_tool_passes_with_echo():
+    from tests.test_selftest import loopback_echo
+    state = ServerState(session_factory=lambda port: DeviceSession(
+        MockTransport(handler=loopback_echo)))
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    envelope = call(server, "selftest", repeat=2, timeout=0.5)
+    assert envelope["ok"] is True
+    assert envelope["passed"] is True
+    assert envelope["sent"] == 2
+    assert envelope["matched"] == 2
+    assert envelope["diagnostics"] == []
+
+
+def test_selftest_tool_fails_without_echo():
+    state = mock_state()  # silent t commands
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    envelope = call(server, "selftest", repeat=2, timeout=0.3)
+    assert envelope["ok"] is True
+    assert envelope["passed"] is False
+    assert envelope["matched"] == 0
+    assert envelope["diagnostics"]  # at least the cable hint
+
+
 # ---------------------------------------------------------------- traces
 
 def test_trace_read_paging():
@@ -477,6 +505,7 @@ def test_server_lists_all_tools():
         "device_connect", "device_disconnect", "device_status",
         "channel_configure", "channel_open", "channel_close",
         "can_send", "can_receive", "capture", "bus_stats",
+        "selftest",
         "filter_configure", "filters_status", "filter_save",
         "filter_load",
         "trace_read", "trace_query", "trace_write",

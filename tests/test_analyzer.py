@@ -205,3 +205,25 @@ def test_bus_load_percent():
     # 100 fps * 111 bits = 11100 bit/s -> 11100 / 500000 = 2.22 %
     assert bus_load_percent(100.0, 111, 500_000) == pytest.approx(2.22)
     assert bus_load_percent(0.0, 111, 500_000) == 0.0
+
+
+# ---------------------------------------------------- throughput (P3.8)
+
+
+def test_capture_buffer_8000fps_no_loss():
+    buf = CaptureBuffer(capacity=8000)
+    for i in range(8000):
+        buf.add(frame(frame_id=i & 0x7FF))
+    assert buf.count == 8000
+    assert buf.dropped == 0
+
+
+def test_capture_buffer_stress_overflow_keeps_recent():
+    buf = CaptureBuffer(capacity=1000)
+    for i in range(8000):
+        buf.add(frame(frame_id=i & 0x7FF))
+    assert buf.count == 1000
+    assert buf.dropped == 7000
+    kept = buf.frames()
+    assert kept[0].frame_id == 7000 & 0x7FF
+    assert kept[-1].frame_id == 7999 & 0x7FF
