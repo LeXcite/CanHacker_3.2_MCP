@@ -13,6 +13,8 @@ from typing import Optional
 from mcp.server.mcpserver import MCPServer
 
 from .harness import ServerState
+from .prompts import register_prompts
+from .resources import register_resources
 from .tools_bomber import register_bomber_tools
 from .tools_dbc import register_dbc_tools
 from .tools_device import register_device_tools
@@ -54,6 +56,8 @@ def build_server(state: Optional[ServerState] = None) -> MCPServer:
     register_firmware_tools(server, state)
     register_trace_tools(server, state)
     register_dbc_tools(server, state)
+    register_resources(server, state)
+    register_prompts(server, state)
     return server
 
 
