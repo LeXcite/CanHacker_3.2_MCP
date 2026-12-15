@@ -221,3 +221,28 @@ def test_bomber_config_crc_needs_room_in_payload():
                      data_hex="AABB", crc="xor8")
     BomberConfig(channel=1, id_start=0, id_end=1, dlc=3,
                  data_hex="AABB", crc="xor8")   # room for the CRC
+
+
+def test_bomber_run_stop_reports_confirmation():
+    """LOW-10: stop() says whether the thread really stopped."""
+    import threading
+    import time as _time
+
+    from canhacker.tools_bomber import BomberRun
+
+    release = threading.Event()
+
+    class StuckSession:
+        def send(self, frame, timeout=None):
+            release.wait(5.0)
+
+        def receive(self, timeout: float = 0.0):
+            return None
+
+    run = BomberRun(StuckSession(),
+                    BomberConfig(channel=1, id_start=0, id_end=3))
+    run.start()
+    _time.sleep(0.05)
+    assert run.stop(timeout=0.05) is False   # thread still blocked
+    release.set()
+    assert run.stop(timeout=2.0) is True

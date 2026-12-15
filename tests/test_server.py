@@ -599,6 +599,42 @@ def test_fire_commands_batches_into_one_write():
     assert b"gS1020\r" in burst
 
 
+def test_bomber_start_rejects_when_old_run_stuck():
+    """LOW-10: a previous run that won't stop must not be double-threaded."""
+    import threading
+
+    from canhacker.bomber import BomberConfig
+    from canhacker.tools_bomber import BomberRun
+
+    release = threading.Event()
+
+    class StuckSession:
+        def send(self, frame, timeout=None):
+            release.wait(5.0)
+
+        def receive(self, timeout: float = 0.0):
+            return None
+
+    transport = MockTransport(handler=identity_handler())
+    state = ServerState(
+        session_factory=lambda port: DeviceSession(transport))
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    stuck = BomberRun(StuckSession(),
+                      BomberConfig(channel=1, id_start=0, id_end=3))
+    stuck.start()
+    state.bomber = stuck
+    deadline = time.monotonic() + 1.0
+    while time.monotonic() < deadline and not stuck.running:
+        time.sleep(0.01)
+    envelope = call(server, "bomber_start", channel=1,
+                    id_start=0, id_end=3)
+    assert envelope["ok"] is False
+    assert "stop" in envelope["error"].lower()
+    release.set()
+    assert stuck.stop(timeout=2.0) is True
+
+
 # ------------------------------------------------------------ bomber
 
 

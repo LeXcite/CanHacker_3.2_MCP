@@ -10,6 +10,7 @@ from .bomber import (
     run_bomber,
     sweep_count,
 )
+from .device import DeviceError
 from .harness import ServerState, guard
 
 if TYPE_CHECKING:
@@ -71,10 +72,18 @@ class BomberRun:
         except Exception as exc:               # noqa: BLE001
             self.error = str(exc)
 
-    def stop(self, timeout: float = 2.0) -> None:
+    def stop(self, timeout: float = 2.0) -> bool:
+        """Signal the sweep to stop between IDs.
+
+        Returns True when the thread is confirmed stopped, False
+        when the join timed out (the sweep thread is still alive --
+        ``bomber_start`` refuses to double-thread in that case).
+        """
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout=timeout)
+            return not self._thread.is_alive()
+        return True
 
     def status(self) -> dict:
         return {
@@ -133,8 +142,10 @@ def register_bomber_tools(server: MCPServer,
         config = _build_config(channel, id_start, id_end, direction,
                                step, dlc, data_hex, pattern, crc,
                                extended, window_ms)
-        if state.bomber is not None:
-            state.bomber.stop()
+        if state.bomber is not None and not state.bomber.stop():
+            raise DeviceError(
+                "previous sweep is still stopping (join timed out) "
+                "-- retry in a moment")
         run = BomberRun(session, config)
         run.start()
         state.bomber = run

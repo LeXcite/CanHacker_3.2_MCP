@@ -113,6 +113,21 @@ class DeviceSession:
         """Per-channel RX/TX/error counters (P3.6)."""
         return self._stats
 
+    def stats_snapshot(self) -> dict:
+        """Per-channel counters snapshotted under the session lock.
+
+        ``record_tx``/``record_rx`` run on the TX engine and tool
+        threads under the same lock; an unlocked read could
+        interleave mid-update (LOW-10).
+        """
+        with self._lock:
+            return self._stats.snapshot()
+
+    def stats_reset(self) -> None:
+        """Zero the counters under the session lock."""
+        with self._lock:
+            self._stats.reset()
+
     def speed_bps(self, channel: int) -> int | None:
         """Classic-CAN bitrate configured for a channel, or None.
 

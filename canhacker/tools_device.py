@@ -310,9 +310,9 @@ def register_device_tools(server: MCPServer,
         (measurement-window pattern).
         """
         session = state.require_session()
-        stats = session.stats.snapshot()
+        stats = session.stats_snapshot()
         if reset:
-            session.stats.reset()
+            session.stats_reset()
         return {"stats": stats}
 
     @server.tool()
