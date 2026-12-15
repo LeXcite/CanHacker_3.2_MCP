@@ -14,6 +14,7 @@ from .analyzer import AggregatedMessage
 from .device import DeviceError, DeviceSession
 from .dbc import DbcError, DbcRegistry, MessageInfo, SignalInfo
 from .filters import FilterSet
+from .gateway import GatewayConfig
 from .models import CanFrame, DeviceIdentity
 from .transport import SerialTransport, TransportError
 from .transmit import TxEngine
@@ -34,6 +35,7 @@ class ServerState:
         self.dbc = DbcRegistry()
         self.filters = FilterSet()
         self.transmit: Optional[TxEngine] = None
+        self.gateway = GatewayConfig()
         # Background bomber run (tools_bomber.BomberRun); typed loosely
         # to avoid a harness <-> tools_bomber import cycle.
         self.bomber = None

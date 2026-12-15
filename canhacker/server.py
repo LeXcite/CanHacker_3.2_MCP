@@ -17,6 +17,7 @@ from .tools_bomber import register_bomber_tools
 from .tools_dbc import register_dbc_tools
 from .tools_device import register_device_tools
 from .tools_filters import register_filters_tools
+from .tools_gateway import register_gateway_tools
 from .tools_traces import register_trace_tools
 
 _INSTRUCTIONS = """\
@@ -48,6 +49,7 @@ def build_server(state: Optional[ServerState] = None) -> MCPServer:
     register_device_tools(server, state)
     register_filters_tools(server, state)
     register_bomber_tools(server, state)
+    register_gateway_tools(server, state)
     register_trace_tools(server, state)
     register_dbc_tools(server, state)
     return server

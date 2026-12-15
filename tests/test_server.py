@@ -556,6 +556,72 @@ def test_bomber_sweep_requires_session():
     assert "device_connect" in envelope["error"]
 
 
+# ------------------------------------------------------- gateway (P6.3/4)
+
+
+def test_gateway_configure_programs_device():
+    transport = MockTransport(handler=identity_handler())
+    state = ServerState(
+        session_factory=lambda port: DeviceSession(transport))
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    envelope = call(server, "gateway_configure", channel=1,
+                    enabled=True, rule=1,
+                    filters=[{"id": 0x123, "mask": 0x7FF}])
+    assert envelope["ok"] is True
+    assert envelope["device_commands"] == 5
+    assert b"G111\r" in transport.writes
+    assert b"gR100\r" in transport.writes       # disable before config
+    assert b"gF10000000123\r" in transport.writes
+    assert b"gf100000007FF\r" in transport.writes
+    assert b"gS1000\r" in transport.writes
+
+
+def test_gateway_control_toggles_without_touching_filters():
+    transport = MockTransport(handler=identity_handler())
+    state = ServerState(
+        session_factory=lambda port: DeviceSession(transport))
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "gateway_configure", channel=2, enabled=True)
+    transport.writes.clear()
+    envelope = call(server, "gateway_control", channel=2, on=False)
+    assert envelope["ok"] is True
+    assert envelope["device_commands"] == 1
+    assert b"G20\r" in transport.writes
+    status = call(server, "gateway_status")
+    assert status["gateway"]["2"]["enabled"] is False
+
+
+def test_gateway_json_roundtrip_via_tools(tmp_path):
+    state = mock_state()
+    server = build_server(state)
+    call(server, "gateway_configure", channel=1, enabled=True, rule=0,
+         filters=[{"id": 0x100, "mask": 0x7FF}])
+    path = str(tmp_path / "gw.json")
+    saved = call(server, "gateway_save", path=path)
+    assert saved["ok"] is True
+
+    server2 = build_server(mock_state())
+    loaded = call(server2, "gateway_load", path=path)
+    assert loaded["ok"] is True
+    assert loaded["gateway"]["1"]["enabled"] is True
+    assert loaded["gateway"]["1"]["rule"] == 0
+    assert loaded["gateway"]["1"]["filters"] == \
+        [{"id": 256, "mask": 2047}]
+
+
+def test_gateway_configure_without_session_still_saves():
+    state = mock_state()  # no connect yet
+    server = build_server(state)
+    envelope = call(server, "gateway_configure", channel=1,
+                    enabled=True)
+    assert envelope["ok"] is True
+    assert envelope["device_commands"] == 0
+    status = call(server, "gateway_status")
+    assert status["gateway"]["1"]["enabled"] is True
+
+
 # ---------------------------------------------------------------- traces
 
 def test_trace_read_paging():
@@ -647,6 +713,8 @@ def test_server_lists_all_tools():
         "bomber_stop",
         "filter_configure", "filters_status", "filter_save",
         "filter_load",
+        "gateway_configure", "gateway_control", "gateway_status",
+        "gateway_save", "gateway_load",
         "trace_read", "trace_query", "trace_write",
         "dbc_load", "dbc_unload", "dbc_list", "dbc_message",
         "dbc_decode", "dbc_decode_rows",

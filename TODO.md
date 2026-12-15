@@ -171,9 +171,17 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
 
 - [x] P6.1 [U] Bomber scripting DECIDED: declarative-first (agent
       discretion); JS engine (quickjs) only if P6.2 proves insufficient
-- [ ] P6.2 [M] Bomber engine: CAN ID sweep, patterns, mixed channels, CRC
-- [ ] P6.3 [M] Gateway: routing rules + HW/range filters + file persistence
-- [ ] P6.4 [D] Gateway start/stop on device
+- [x] P6.2 [M] Bomber engine: CAN ID sweep, patterns, mixed channels, CRC
+      — DONE: canhacker/bomber.py (BomberConfig validated, sweep
+      up/down+step, zeros/increment patterns, xor8/sum8 CRC byte),
+      sync bomber_sweep + background bomber_start/status/stop;
+      JS engine remains a 6.5 escape hatch per P6.1 decision
+- [x] P6.3 [M] Gateway: routing rules + HW/range filters + file persistence
+      — DONE: canhacker/gateway.py (GatewayFilter/ChannelConfig/
+      GatewayConfig, JSON save/load), gateway_configure/status/save/load
+- [x] P6.4 [D] Gateway start/stop on device
+      — DONE: gateway_control tool (G<ch><s>[r] fire); device
+      programming emits gR before gF/gf/gS per spec
 - [ ] P6.5 [M] firmware_list: scan .fw/.fw2 tree, parse [Firmware] header
 - [ ] P6.6 [D] firmware_flash via UBT protocol (bootloader + XP1 force-boot)
 - [ ] P6.7 [D] option_activate: key entry + re-read options
