@@ -175,20 +175,71 @@ def test_send_on_closed_channel_fails():
     s.close()
 
 
-def test_send_to_silent_device_times_out():
-    # identity + config answer, tX silent (probes 15-18 pattern)
+def test_send_on_silent_device_succeeds():
+    # probes 19-20: O and t are SILENT on VB_2020_11_10r -- both are
+    # fire-and-forget, so a silent device still opens and sends.
+    def handler(request: bytes):
+        if request in ID:
+            return ID[request]
+        return None  # everything else silent
+
+    s = connected_session(handler=handler)
+    s.open_channel(1)
+    assert s.channel_state(1) == ChannelState.OPEN
+    s.send(CanFrame(channel=1, frame_id=0x123, data=b"\x01\x02"),
+           timeout=0.2)
+    s.close()
+
+
+def test_terminator_is_fire_and_forget():
+    # U is silent on CH 3.x (physical DIP terminator; probes 19-20)
+    def handler(request: bytes):
+        if request in ID:
+            return ID[request]
+        return None
+
+    s = connected_session(handler=handler)
+    s.set_terminator(1, True)  # must not raise
+    s.set_terminator(1, False)
+    s.close()
+
+
+def test_fire_consumes_ack_so_state_stays_in_sync():
+    # Spec-style firmware acks O with a CR; C1 stays silent. If _fire
+    # leaked the CR, close_channel would consume the phantom line and
+    # pass instead of timing out.
+    def handler(request: bytes):
+        if request in ID:
+            return ID[request]
+        if request.startswith(b"O"):
+            return b"\r"
+        return None  # C1 silent
+
+    s = connected_session(handler=handler)
+    s.open_channel(1)  # consumes the CR ack
+    assert s.channel_state(1) == ChannelState.OPEN
+    with pytest.raises(DeviceTimeout):
+        s.close_channel(1, timeout=0.2)
+    s.close()
+
+
+def test_send_queues_interleaved_rx():
+    # a t command answered with a frame line (bus echo simulation):
+    # _fire must queue it for receive() instead of eating it
     def handler(request: bytes):
         if request in ID:
             return ID[request]
         if request.startswith(b"t"):
-            return None  # silent TX
+            return b"t11231000042\r"
         return b"\r"
 
     s = connected_session(handler=handler)
     s.open_channel(1)
-    with pytest.raises(DeviceTimeout):
-        s.send(CanFrame(channel=1, frame_id=0x123, data=b"\x01\x02"),
-               timeout=0.3)
+    s.send(CanFrame(channel=1, frame_id=0x123), timeout=0.3)
+    frame = s.receive(timeout=0.3)
+    assert frame is not None
+    assert frame.frame_id == 0x123
+    assert frame.timestamp_ms == 42
     s.close()
 
 

@@ -6,10 +6,24 @@ latch rule (spec: "после применения данной команды �
 команды игнорируются" after O/L) -- the session mirrors it so a config
 command sent after open fails fast instead of being silently dropped.
 
+Ack policy (live probes 19-20 on fw VB_2020_11_10r): the firmware
+acks ONLY S (speed) and C (close) with ``Y``, plus the V-family
+identity queries (version/serial/hardware) and L/P (registration
+text). EVERYTHING ELSE IS SILENT even with a 2s window: O/!O (open),
+L (listen -- collides with the label command!), t/T/d/b (TX), U
+(terminator), F/f/FR (filters), G/gF/gS/gR (gateway). The 2021-12
+spec promises "\\r" for most of them; this firmware does not. So the
+session splits commands in two:
+
+- **ack-required** (S, C, V-family): :meth:`DeviceSession._request`
+  waits for a matching line, raises DeviceTimeout on silence.
+- **fire-and-forget** (O, L, t, U, ...): :meth:`DeviceSession._fire`
+  drains a short grace window -- RX frames seen there queue for
+  receive(), an ack/unknown line is consumed (so spec firmware that
+  DOES answer stays in sync), silence means success.
+
 Response handling: RX frames may interleave with acks; they are queued
-for :meth:`DeviceSession.receive`. This firmware may answer ``Y`` on
-state-toggle commands (probes 8/9) instead of the spec's lone CR, so
-both count as success acks.
+for :meth:`DeviceSession.receive`.
 """
 from __future__ import annotations
 
@@ -25,6 +39,7 @@ from .transport import Transport, TransportError
 _POLL = 0.005        # poll interval while waiting for response lines
 _IDLE_FLUSH = 0.08   # quiet period: unterminated burst = complete line
 _READ_CHUNK = 0.05   # per-read deadline handed to the transport
+_FIRE_GRACE = 0.15   # drain window for fire-and-forget commands
 
 
 class DeviceState(Enum):
@@ -155,30 +170,43 @@ class DeviceSession:
 
     def set_terminator(self, channel: int, on: bool,
                        timeout: float = 1.0) -> None:
-        """Termination resistor on/off; must precede open."""
+        """Termination resistor on/off; must precede open.
+
+        Fire-and-forget: U is silent on CH 3.x (physical DIP-switch
+        terminator; probes 19-20).
+        """
         self._require_identified()
         self._check_channel(channel)
-        self._config(protocol.cmd_terminator(channel, on),
-                     channel=channel, timeout=timeout)
+        self._latch_check(channel)
+        self._fire(protocol.cmd_terminator(channel, on), timeout=timeout)
 
     def open_channel(self, channel: int, *, listen: bool = False,
-                     timeout: float = 1.0) -> None:
-        """Open a channel (normal or listen-only)."""
+                     timeout: float = _FIRE_GRACE) -> None:
+        """Open a channel (normal or listen-only).
+
+        Fire-and-forget: O is silent on this firmware (probes 19-20),
+        so the channel state is set optimistically after the grace
+        window.
+        """
         self._require_identified()
         self._check_channel(channel)
         self._require_channel_closed(channel)
-        self._config(protocol.cmd_open(channel, listen=listen),
-                     channel=None, timeout=timeout)
+        self._fire(protocol.cmd_open(channel, listen=listen),
+                   timeout=timeout)
         self._channels[channel] = (ChannelState.LISTEN if listen
                                    else ChannelState.OPEN)
 
-    def listen_channel(self, channel: int, timeout: float = 1.0) -> None:
-        """Open a channel in listen (silent) mode via L."""
+    def listen_channel(self, channel: int,
+                       timeout: float = _FIRE_GRACE) -> None:
+        """Open a channel in listen (silent) mode via L.
+
+        Quirk: L1 collides with the registration-label command -- the
+        device answers the label text (probe 19); _fire consumes it.
+        """
         self._require_identified()
         self._check_channel(channel)
         self._require_channel_closed(channel)
-        self._config(protocol.cmd_listen(channel),
-                     channel=None, timeout=timeout)
+        self._fire(protocol.cmd_listen(channel), timeout=timeout)
         self._channels[channel] = ChannelState.LISTEN
 
     def close_channel(self, channel: int, timeout: float = 1.0) -> None:
@@ -192,15 +220,16 @@ class DeviceSession:
 
     # ------------------------------------------------------------ data
 
-    def send(self, frame: CanFrame, timeout: float = 1.0) -> None:
-        """Transmit one frame; the channel must be open."""
+    def send(self, frame: CanFrame, timeout: float = _FIRE_GRACE) -> None:
+        """Transmit one frame; the channel must be open.
+
+        Fire-and-forget: t/T is silent on this firmware (probes 19-20).
+        """
         self._require_identified()
         if self._channels[frame.channel] == ChannelState.CLOSED:
             raise DeviceError(
                 f"channel {frame.channel} is closed -- open it first")
-        self._request(protocol.cmd_send(frame),
-                      expect=(ResponseKind.OK, ResponseKind.YES),
-                      timeout=timeout)
+        self._fire(protocol.cmd_send(frame), timeout=timeout)
 
     def receive(self, timeout: float = 1.0) -> Optional[CanFrame]:
         """Return the next received frame, or None on timeout.
@@ -241,22 +270,50 @@ class DeviceSession:
         if channel not in (1, 2):
             raise DeviceError(f"channel must be 1 or 2, got {channel}")
 
+    def _latch_check(self, channel: int) -> None:
+        """Reject config commands while the channel is not CLOSED."""
+        state = self._channels[channel]
+        if state != ChannelState.CLOSED:
+            raise DeviceError(
+                f"channel {channel} is {state.value}: the device "
+                "ignores config commands after O/L (latch rule)")
+
     def _config(self, command: bytes, channel: Optional[int],
                 timeout: float) -> None:
-        """Send a configuration command, enforcing the latch rule.
+        """Send an ack-required configuration command (latch rule).
 
-        After O/L the device ignores config commands (spec); sending one
-        anyway would fail silently, so the session rejects it up front.
+        After O/L the device ignores config commands (spec); sending
+        one anyway would fail silently, so the session rejects it up
+        front.
         """
         if channel is not None:
-            state = self._channels[channel]
-            if state != ChannelState.CLOSED:
-                raise DeviceError(
-                    f"channel {channel} is {state.value}: the device "
-                    "ignores config commands after O/L (latch rule)")
+            self._latch_check(channel)
         self._request(command,
                       expect=(ResponseKind.OK, ResponseKind.YES),
                       timeout=timeout)
+
+    def _fire(self, command: bytes,
+              timeout: float = _FIRE_GRACE) -> None:
+        """Send a command the firmware may not ack (O/t/U/F/G...).
+
+        Drains a short grace window: RX frames seen there queue for
+        receive(); any other line (ack or unknown text) is consumed so
+        spec-compliant firmware that DOES answer stays in sync;
+        silence means success (VB_2020_11_10r, probes 19-20).
+        """
+        self._require_connected()
+        self._transport.write(command)
+        deadline = time.monotonic() + timeout
+        while True:
+            line = self._next_line(deadline)
+            if line is None:
+                return
+            parsed = parse_response(line)
+            if parsed.kind == ResponseKind.RX_FRAME:
+                assert parsed.frame is not None
+                self._rx.append(parsed.frame)
+                continue
+            return  # ack/unknown line consumed; stop draining
 
     def _try_text(self, command: bytes, timeout: float = 1.0) -> Optional[str]:
         """Read a free-text answer (L/P); None when the device is silent."""
