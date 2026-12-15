@@ -1,0 +1,52 @@
+"""MCP server entry point (stdio transport).
+
+Assembles the canhacker stack as MCP tools: device session
+(connect/channels/send/receive/capture), traces (read/query/write),
+and DBC decoding (registry/index/decode).
+
+Run:  python -m canhacker
+"""
+from __future__ import annotations
+
+from typing import Optional
+
+from mcp.server.mcpserver import MCPServer
+
+from .harness import ServerState
+from .tools_dbc import register_dbc_tools
+from .tools_device import register_device_tools
+from .tools_traces import register_trace_tools
+
+_INSTRUCTIONS = """\
+CAN-Hacker 3.2 device server (dual-channel CAN over USB CDC).
+
+Typical flow: device_connect -> channel_configure (speed BEFORE open,
+the device latches config after channel_open) -> channel_open ->
+can_send / can_receive / capture. Traces and DBCs are file-based and
+need no device: trace_read / trace_query / trace_write, dbc_load ->
+dbc_list / dbc_message / dbc_decode / dbc_decode_rows.
+
+Every tool returns {"ok": true, ...} or
+{"ok": false, "error": ..., "error_type": ...}.
+"""
+
+
+def build_server(state: Optional[ServerState] = None) -> MCPServer:
+    """Build the canhacker MCP server over the given state."""
+    if state is None:
+        state = ServerState()
+    server = MCPServer(
+        name="canhacker",
+        title="CAN Hacker",
+        description=("Drive the CAN-Hacker 3.2 device: channels, "
+                     "capture, transmit, traces, DBC decode."),
+        instructions=_INSTRUCTIONS,
+    )
+    register_device_tools(server, state)
+    register_trace_tools(server, state)
+    register_dbc_tools(server, state)
+    return server
+
+
+def main() -> None:
+    build_server().run(transport="stdio")

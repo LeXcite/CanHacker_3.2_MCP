@@ -96,6 +96,17 @@ def test_operations_before_connect_fail():
         s.send(CanFrame(channel=1, frame_id=0x100))
 
 
+def test_bad_channel_numbers_fail():
+    s = connected_session()
+    with pytest.raises(DeviceError):
+        s.set_speed(3, 10)
+    with pytest.raises(DeviceError):
+        s.open_channel(3)
+    with pytest.raises(DeviceError):
+        s.close_channel(0)
+    s.close()
+
+
 # ------------------------------------------------------- channel state
 
 def test_channel_states_and_latch_rule():

@@ -141,6 +141,7 @@ class DeviceSession:
                   timeout: float = 1.0) -> None:
         """Classic CAN speed by index (0..D); must precede open."""
         self._require_identified()
+        self._check_channel(channel)
         self._config(protocol.cmd_set_speed(channel, index),
                      channel=channel, timeout=timeout)
 
@@ -148,6 +149,7 @@ class DeviceSession:
                      timeout: float = 1.0) -> None:
         """CAN-FD speed by index (0..5); must precede open."""
         self._require_identified()
+        self._check_channel(channel)
         self._config(protocol.cmd_set_fd_speed(channel, index),
                      channel=channel, timeout=timeout)
 
@@ -155,6 +157,7 @@ class DeviceSession:
                        timeout: float = 1.0) -> None:
         """Termination resistor on/off; must precede open."""
         self._require_identified()
+        self._check_channel(channel)
         self._config(protocol.cmd_terminator(channel, on),
                      channel=channel, timeout=timeout)
 
@@ -162,6 +165,7 @@ class DeviceSession:
                      timeout: float = 1.0) -> None:
         """Open a channel (normal or listen-only)."""
         self._require_identified()
+        self._check_channel(channel)
         self._require_channel_closed(channel)
         self._config(protocol.cmd_open(channel, listen=listen),
                      channel=None, timeout=timeout)
@@ -171,6 +175,7 @@ class DeviceSession:
     def listen_channel(self, channel: int, timeout: float = 1.0) -> None:
         """Open a channel in listen (silent) mode via L."""
         self._require_identified()
+        self._check_channel(channel)
         self._require_channel_closed(channel)
         self._config(protocol.cmd_listen(channel),
                      channel=None, timeout=timeout)
@@ -179,6 +184,7 @@ class DeviceSession:
     def close_channel(self, channel: int, timeout: float = 1.0) -> None:
         """Close a channel; config commands work again afterwards."""
         self._require_identified()
+        self._check_channel(channel)
         self._request(protocol.cmd_close(channel),
                       expect=(ResponseKind.OK, ResponseKind.YES),
                       timeout=timeout)
@@ -230,6 +236,10 @@ class DeviceSession:
         state = self._channels[channel]
         if state != ChannelState.CLOSED:
             raise DeviceError(f"channel {channel} is already {state.value}")
+
+    def _check_channel(self, channel: int) -> None:
+        if channel not in (1, 2):
+            raise DeviceError(f"channel must be 1 or 2, got {channel}")
 
     def _config(self, command: bytes, channel: Optional[int],
                 timeout: float) -> None:

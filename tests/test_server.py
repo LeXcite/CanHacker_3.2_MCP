@@ -1,0 +1,327 @@
+"""Tests for the MCP server layer (P7.1 + P2.4 error shape).
+
+Tools are invoked through the real MCPServer.call_tool path and the
+JSON envelope ``{"ok": ...}`` is parsed back, so every test covers
+schema validation, the guard, and serialization at once.
+"""
+import asyncio
+import json
+from pathlib import Path
+
+import pytest
+
+from canhacker.device import DeviceSession
+from canhacker.harness import ServerState
+from canhacker.server import build_server
+from canhacker.transport import MockTransport
+
+ID = {
+    b"V\r": b"VB_2020_11_10r\r",
+    b"VS\r": b"S0000000000000E89\r",
+    b"VH\r": b"H01\r",
+    b"L\r": b"pipvisicom_work\r",
+    b"P\r": b"AR09xF3ZoP\r",
+}
+
+FIXTURES = Path(__file__).parent / "fixtures"
+MQB = FIXTURES / "vw_mqb_2010.dbc"
+AUDI = FIXTURES / "audi_a3_ignition_off_v3.trc"
+
+
+def _com8_available() -> bool:
+    import serial
+    try:
+        with serial.Serial("COM8", 115200, timeout=0.1):
+            return True
+    except (serial.SerialException, OSError):
+        return False
+
+
+def identity_handler(extra: dict | None = None):
+    table = dict(ID)
+    if extra:
+        table.update(extra)
+
+    def handler(request: bytes) -> bytes | None:
+        for prefix, response in table.items():
+            if request.startswith(prefix):
+                return response
+        return b"\r"
+    return handler
+
+
+def mock_state(extra: dict | None = None) -> ServerState:
+    def factory(port: str) -> DeviceSession:
+        return DeviceSession(MockTransport(handler=identity_handler(extra)))
+    return ServerState(session_factory=factory)
+
+
+def call(server, name: str, **arguments) -> dict:
+    """Invoke a tool through the MCP path; return the parsed envelope."""
+    result = asyncio.run(server.call_tool(name, arguments))
+    assert not result.is_error, f"{name} errored: {result}"
+    return json.loads(result.content[0].text)
+
+
+@pytest.fixture()
+def connected():
+    state = mock_state()
+    server = build_server(state)
+    envelope = call(server, "device_connect", port="COM8")
+    assert envelope["ok"] is True
+    return server, state
+
+
+# ------------------------------------------------------------- connection
+
+def test_connect_returns_identity():
+    state = mock_state()
+    server = build_server(state)
+    envelope = call(server, "device_connect", port="COM8")
+    assert envelope == {
+        "ok": True,
+        "port": "COM8",
+        "identity": {
+            "firmware_version": "VB_2020_11_10r",
+            "serial_number": "0000000000000E89",
+            "hardware": {
+                "extensions": 0,
+                "family": 1,
+                "family_name": "can-hacker-3.x",
+                "can_fd": False,
+            },
+        },
+    }
+
+
+def test_connect_twice_fails_with_envelope():
+    state = mock_state()
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    envelope = call(server, "device_connect", port="COM8")
+    assert envelope["ok"] is False
+    assert envelope["error_type"] == "DeviceError"
+
+
+def test_status_before_connect():
+    server = build_server(mock_state())
+    envelope = call(server, "device_status")
+    assert envelope["ok"] is True
+    assert envelope["connected"] is False
+
+
+def test_status_after_connect(connected):
+    server, state = connected
+    envelope = call(server, "device_status")
+    assert envelope["connected"] is True
+    assert envelope["state"] == "identified"
+    assert envelope["identity"]["firmware_version"] == "VB_2020_11_10r"
+    assert envelope["channels"] == {"1": "closed", "2": "closed"}
+
+
+def test_disconnect():
+    state = mock_state()
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    envelope = call(server, "device_disconnect")
+    assert envelope["ok"] is True
+    assert state.session is None
+
+
+def test_operations_without_connect_fail():
+    server = build_server(mock_state())
+    envelope = call(server, "channel_open", channel=1)
+    assert envelope["ok"] is False
+    assert "device_connect" in envelope["error"]
+
+
+# --------------------------------------------------------------- channels
+
+def test_channel_configure_then_open(connected):
+    server, _ = connected
+    assert call(server, "channel_configure", channel=1,
+                speed_index=10)["ok"] is True
+    assert call(server, "channel_open", channel=1)["ok"] is True
+    status = call(server, "device_status")
+    assert status["channels"]["1"] == "open"
+
+
+def test_latch_rule_surfaces_as_error(connected):
+    server, _ = connected
+    call(server, "channel_open", channel=1)
+    envelope = call(server, "channel_configure", channel=1,
+                    speed_index=8)
+    assert envelope["ok"] is False
+    assert "latch" in envelope["error"]
+
+
+def test_bad_channel_number_fails(connected):
+    server, _ = connected
+    envelope = call(server, "channel_open", channel=3)
+    assert envelope["ok"] is False
+    assert envelope["error_type"] == "DeviceError"
+
+
+# ----------------------------------------------------------- send/receive
+
+def test_send_and_receive_roundtrip():
+    # C1 (close channel) makes the device emit one frame + ack
+    extra = {b"C1\r": b"t11231000042\r\r"}
+    state = mock_state(extra)
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "channel_open", channel=1)
+
+    send_env = call(server, "can_send", channel=1, frame_id=0x123,
+                    data_hex="00")
+    assert send_env["ok"] is True
+
+    call(server, "channel_close", channel=1)
+    recv = call(server, "can_receive", timeout=0.3)
+    assert recv["ok"] is True
+    frame = recv["frame"]
+    assert frame["channel"] == 1
+    assert frame["frame_id"] == 0x123
+    assert frame["data_hex"] == "00"
+    assert frame["timestamp_ms"] == 42
+
+
+def test_send_bad_data_hex_fails(connected):
+    server, _ = connected
+    call(server, "channel_open", channel=1)
+    envelope = call(server, "can_send", channel=1, frame_id=0x1,
+                    data_hex="zz")
+    assert envelope["ok"] is False
+
+
+def test_capture_collects_frames():
+    extra = {b"C1\r": b"t11231000042\rt14561000043\r\r"}
+    state = mock_state(extra)
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "channel_open", channel=1)
+    call(server, "channel_close", channel=1)
+
+    envelope = call(server, "capture", duration=0.2)
+    assert envelope["ok"] is True
+    assert envelope["count"] == 2
+    assert [f["frame_id"] for f in envelope["frames"]] == [0x123, 0x456]
+
+
+def test_capture_saves_trace(tmp_path):
+    extra = {b"C1\r": b"t11231000042\r\r"}
+    state = mock_state(extra)
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "channel_open", channel=1)
+    call(server, "channel_close", channel=1)
+
+    target = str(tmp_path / "cap.trc")
+    envelope = call(server, "capture", duration=0.2, save_as=target)
+    assert envelope["ok"] is True
+    assert envelope["saved"] == target
+
+    from canhacker.traces import read_trace
+    trace = read_trace(target)
+    assert trace.rows[0].frame_id == 0x123
+
+
+# ---------------------------------------------------------------- traces
+
+def test_trace_read_paging():
+    server = build_server(mock_state())
+    envelope = call(server, "trace_read", path=str(AUDI), limit=3)
+    assert envelope["ok"] is True
+    assert envelope["total"] > 3
+    assert len(envelope["rows"]) == 3
+    page2 = call(server, "trace_read", path=str(AUDI), offset=3, limit=3)
+    assert page2["rows"][0] != envelope["rows"][0]
+
+
+def test_trace_query_filters():
+    server = build_server(mock_state())
+    envelope = call(server, "trace_query", path=str(AUDI),
+                    channels=[2], limit=5)
+    assert envelope["ok"] is True
+    assert all(row["channel"] == 2 for row in envelope["rows"])
+
+
+def test_trace_write_round_trip(tmp_path):
+    server = build_server(mock_state())
+    target = str(tmp_path / "written.trc")
+    envelope = call(server, "trace_write", path=target, frames=[
+        {"channel": 1, "frame_id": 0x123, "data_hex": "AABB",
+         "timestamp_ms": 1000},
+    ])
+    assert envelope["ok"] is True
+    assert envelope["rows"] == 1
+    from canhacker.traces import read_trace
+    trace = read_trace(target)
+    assert trace.rows[0].data == bytes.fromhex("AABB")
+
+
+# -------------------------------------------------------------------- dbc
+
+def test_dbc_load_list_message_decode():
+    server = build_server(mock_state())
+    loaded = call(server, "dbc_load", path=str(MQB))
+    assert loaded["ok"] is True
+    assert loaded["messages"] == 108
+    assert loaded["strict"] is True
+
+    listing = call(server, "dbc_list", path=str(MQB), limit=5)
+    assert listing["ok"] is True
+    assert len(listing["messages"]) == 5
+
+    message = call(server, "dbc_message", path=str(MQB), frame_id=0x40)
+    assert message["ok"] is True
+    assert message["message"]["name"] == "Airbag_01"
+    signal_names = [s["name"] for s in message["message"]["signals"]]
+    assert "Airbag_01_CRC" in signal_names
+
+    decoded = call(server, "dbc_decode", path=str(MQB), frame_id=0x40,
+                   data_hex="00" * 8)
+    assert decoded["ok"] is True
+    assert decoded["decoded"]["Airbag_01_CRC"] == 0
+
+
+def test_dbc_decode_rows():
+    server = build_server(mock_state())
+    call(server, "dbc_load", path=str(MQB))
+    envelope = call(server, "dbc_decode_rows", path=str(AUDI),
+                    dbc_path=str(MQB), limit=5)
+    assert envelope["ok"] is True
+    assert envelope["count"] == 5
+    assert any(row["decoded"] is not None for row in envelope["rows"])
+
+
+def test_dbc_missing_file_error_envelope():
+    server = build_server(mock_state())
+    envelope = call(server, "dbc_load", path="no_such_file.dbc")
+    assert envelope["ok"] is False
+    assert envelope["error_type"] == "DbcError"
+
+
+# ------------------------------------------------------------- registry
+
+def test_server_lists_all_tools():
+    server = build_server(mock_state())
+    names = {tool.name for tool in asyncio.run(server.list_tools())}
+    expected = {
+        "device_connect", "device_disconnect", "device_status",
+        "channel_configure", "channel_open", "channel_close",
+        "can_send", "can_receive", "capture",
+        "trace_read", "trace_query", "trace_write",
+        "dbc_load", "dbc_unload", "dbc_list", "dbc_message",
+        "dbc_decode", "dbc_decode_rows",
+    }
+    assert expected <= names
+
+
+@pytest.mark.skipif(not _com8_available(), reason="COM8 not present")
+def test_live_device_connect():
+    server = build_server(ServerState())  # real SerialTransport
+    envelope = call(server, "device_connect", port="COM8")
+    assert envelope["ok"] is True
+    assert envelope["identity"]["firmware_version"].startswith("VB_")
+    call(server, "device_disconnect")

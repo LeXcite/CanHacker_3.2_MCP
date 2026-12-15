@@ -1,0 +1,164 @@
+"""Shared harness for the MCP tools: state, error envelope, serializers.
+
+The envelope is the P2.4 "typed error model mapped to MCP error
+shape": every tool returns ``{"ok": True, ...}`` or
+``{"ok": False, "error": ..., "error_type": ...}`` instead of raising
+across the wire.
+"""
+from __future__ import annotations
+
+from functools import wraps
+from typing import Any, Callable, Optional
+
+from .device import DeviceError, DeviceSession
+from .dbc import DbcError, DbcRegistry, MessageInfo, SignalInfo
+from .models import CanFrame, DeviceIdentity
+from .transport import SerialTransport, TransportError
+from .traces import TraceHeader, TraceRow
+
+
+class ServerState:
+    """Server-scoped mutable state: the device session + DBC registry."""
+
+    def __init__(
+        self,
+        session_factory: Optional[Callable[[str], DeviceSession]] = None,
+    ) -> None:
+        self._session_factory = (
+            session_factory or _default_session_factory)
+        self.session: Optional[DeviceSession] = None
+        self.port: Optional[str] = None
+        self.dbc = DbcRegistry()
+
+    def make_session(self, port: str) -> DeviceSession:
+        return self._session_factory(port)
+
+    def require_session(self) -> DeviceSession:
+        if self.session is None:
+            raise DeviceError(
+                "no device session -- call device_connect first")
+        return self.session
+
+
+def _default_session_factory(port: str) -> DeviceSession:
+    return DeviceSession(SerialTransport(port))
+
+
+# ------------------------------------------------------------- envelope
+
+#: Errors that become an envelope instead of escaping the tool.
+GUARDED_ERRORS = (
+    DeviceError, DbcError, TransportError, OSError, ValueError,
+)
+
+
+def ok(**payload: Any) -> dict:
+    return {"ok": True, **payload}
+
+
+def fail(error: BaseException) -> dict:
+    return {"ok": False,
+            "error": str(error),
+            "error_type": type(error).__name__}
+
+
+def guard(fn: Callable) -> Callable:
+    """Wrap a tool: dict payload -> ok envelope; domain error -> fail."""
+
+    @wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> dict:
+        try:
+            return ok(**fn(*args, **kwargs))
+        except GUARDED_ERRORS as error:
+            return fail(error)
+
+    return wrapper
+
+
+# ---------------------------------------------------------- serializers
+
+def identity_dict(identity: DeviceIdentity) -> dict:
+    hardware = identity.hardware
+    return {
+        "firmware_version": identity.firmware_version,
+        "serial_number": identity.serial_number,
+        "hardware": {
+            "extensions": hardware.extensions,
+            "family": hardware.family,
+            "family_name": hardware.family_name,
+            "can_fd": hardware.can_fd,
+        },
+    }
+
+
+def frame_dict(frame: CanFrame) -> dict:
+    return {
+        "channel": frame.channel,
+        "frame_id": frame.frame_id,
+        "frame_id_hex": f"{frame.frame_id:X}",
+        "data_hex": frame.data.hex().upper(),
+        "dlc": frame.dlc if frame.rtr else len(frame.data),
+        "extended": frame.extended_id,
+        "rtr": frame.rtr,
+        "fd": frame.fd,
+        "brs": frame.brs,
+        "timestamp_ms": frame.timestamp_ms,
+    }
+
+
+def row_dict(row: TraceRow) -> dict:
+    return {
+        "timestamp_s": row.timestamp_s,
+        "channel": row.channel,
+        "flags": row.flags,
+        "flags_hex": f"{row.flags:04X}",
+        "frame_id": row.frame_id,
+        "frame_id_hex": f"{row.frame_id:X}",
+        "dlc": row.dlc,
+        "data_hex": row.data.hex().upper(),
+        "ascii": row.ascii_field,
+        "comment": row.comment,
+    }
+
+
+def header_dict(header: TraceHeader) -> dict:
+    return {
+        "format": header.format,
+        "version": header.version,
+        "bit_width": header.bit_width,
+        "row_count": header.row_count,
+        "time_ms": header.time_ms,
+        "start_time": header.start_time,
+        "device_lines": list(header.device_lines),
+    }
+
+
+def message_dict(message: MessageInfo) -> dict:
+    return {
+        "frame_id": message.frame_id,
+        "frame_id_hex": f"{message.frame_id:X}",
+        "name": message.name,
+        "dlc": message.dlc,
+        "is_extended_frame": message.is_extended_frame,
+        "is_fd": message.is_fd,
+        "is_multiplexed": message.is_multiplexed,
+        "cycle_time": message.cycle_time,
+        "signal_count": len(message.signals),
+    }
+
+
+def signal_dict(signal: SignalInfo) -> dict:
+    return {
+        "name": signal.name,
+        "start": signal.start,
+        "length": signal.length,
+        "byte_order": signal.byte_order,
+        "scale": signal.scale,
+        "offset": signal.offset,
+        "minimum": signal.minimum,
+        "maximum": signal.maximum,
+        "unit": signal.unit,
+        "is_multiplexer": signal.is_multiplexer,
+        "choices": {str(key): value
+                    for key, value in signal.choices.items()},
+    }
