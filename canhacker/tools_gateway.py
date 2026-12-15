@@ -31,17 +31,26 @@ def register_gateway_tools(server: MCPServer,
         1 = pass all except forbidden (filters then block).
         ``filters``: ``[{"id": int, "mask": int}]`` -- up to 16 per
         channel, programmed on the device (gR/gF/gf/gS) when a
-        session is connected. Replaces the channel's old config.
+        session is connected. Replaces the channel's old config;
+        stale tail filter slots are disabled on the device.
         """
+        new_filters = []
+        for position, item in enumerate(filters or ()):
+            if "id" not in item:
+                raise ValueError(
+                    f"gateway filter #{position} needs an 'id' key, "
+                    f"got {item}")
+            new_filters.append(
+                GatewayFilter(int(item["id"]), int(item.get("mask", 0))))
         channel_config = GatewayChannelConfig(
             channel=channel, enabled=enabled, rule=rule,
-            filters=tuple(GatewayFilter(int(item["id"]),
-                                        int(item.get("mask", 0)))
-                          for item in (filters or ())))
+            filters=tuple(new_filters))
+        previous = state.gateway.get(channel)
         state.gateway.set(channel_config)
         commands: list[bytes] = []
         if state.session is not None:
-            commands = gateway_commands(channel_config)
+            commands = gateway_commands(
+                channel_config, clear_slots=len(previous.filters))
             state.session.fire_commands(commands)
         return {"channel": channel,
                 "gateway": channel_config.to_dict(),

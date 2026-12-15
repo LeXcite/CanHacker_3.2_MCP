@@ -51,6 +51,22 @@ def test_gateway_commands_off_and_default_rule():
     assert gateway_commands(cfg) == [b"G11\r"]
 
 
+def test_gateway_commands_clears_trailing_slots():
+    """HIGH-2: shrinking a filter set disables the stale tail slots."""
+    cfg = GatewayChannelConfig(
+        channel=1, enabled=True,
+        filters=(GatewayFilter(0x100), GatewayFilter(0x101)))
+    commands = gateway_commands(cfg, clear_slots=5)
+    # the two new filters keep their disable-before-configure pairs
+    assert commands.count(b"gR100\r") == 1
+    assert commands.count(b"gR101\r") == 1
+    # stale slots 2..4 are disabled after reconfiguration
+    assert b"gR102\r" in commands
+    assert b"gR103\r" in commands
+    assert b"gR104\r" in commands
+    assert commands.index(b"gR102\r") > commands.index(b"gS1010\r")
+
+
 def test_gateway_config_json_round_trip():
     cfg = GatewayConfig()
     cfg.set(GatewayChannelConfig(

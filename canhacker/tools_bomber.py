@@ -74,7 +74,10 @@ class BomberRun:
             "total": self.total,
             "config": self.config.to_dict(),
             "found_ids": (self.report.found_ids if self.report else []),
-            "finished": self.report is not None,
+            # the error path must flip ``finished`` too -- the
+            # bomber_sweep prompt tells the agent to poll until then
+            "finished": (self.report is not None
+                         or self.error is not None),
             "duration_s": (self.report.duration_s if self.report
                            else None),
             "error": self.error,

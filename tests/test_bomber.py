@@ -142,3 +142,27 @@ def test_run_bomber_down_direction_finds():
     report = run_bomber(session, cfg)
     assert [f.frame_id for f in session.sent] == [0x102, 0x101, 0x100]
     assert report.found_ids == [0x100]
+
+class DeadSession:
+    """Every send raises -- models a COM8 death mid-sweep."""
+
+    def send(self, frame, timeout=None) -> None:
+        raise RuntimeError("COM8 died")
+
+    def receive(self, timeout: float = 0.0):
+        return None
+
+
+def test_bomber_run_marks_finished_on_error():
+    """MED-2: the error path must flip `finished` (prompt polls it)."""
+    from canhacker.tools_bomber import BomberRun
+    config = BomberConfig(channel=1, id_start=0, id_end=3)
+    run = BomberRun(DeadSession(), config)
+    run.start()
+    run._thread.join(2.0)
+    status = run.status()
+    assert status["running"] is False
+    assert status["finished"] is True      # was False forever (bug)
+    assert status["error"] is not None
+    assert "COM8 died" in status["error"]
+    assert status["found_ids"] == []

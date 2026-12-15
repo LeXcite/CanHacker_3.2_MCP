@@ -312,9 +312,14 @@ def test_bus_stats_counts_sends_and_resets():
     assert stats["stats"]["1"]["tx"] == 2
     assert stats["stats"]["2"]["tx"] == 1
 
+    # measurement-window pattern: reset=True returns the accumulated
+    # window AND zeroes for the next one (HIGH-1 fix)
     reset = call(server, "bus_stats", reset=True)
-    assert reset["stats"]["1"]["tx"] == 0
-    assert reset["stats"]["2"]["tx"] == 0
+    assert reset["stats"]["1"]["tx"] == 2
+    assert reset["stats"]["2"]["tx"] == 1
+    after = call(server, "bus_stats")
+    assert after["stats"]["1"]["tx"] == 0
+    assert after["stats"]["2"]["tx"] == 0
 
 
 def test_bus_stats_before_connect_fails():
@@ -620,6 +625,33 @@ def test_gateway_configure_without_session_still_saves():
     assert envelope["device_commands"] == 0
     status = call(server, "gateway_status")
     assert status["gateway"]["1"]["enabled"] is True
+
+
+def test_gateway_configure_shrinks_disables_trailing_slots():
+    """HIGH-2: old slots 2-4 must be disabled when the set shrinks."""
+    transport = MockTransport(handler=identity_handler())
+    state = ServerState(
+        session_factory=lambda port: DeviceSession(transport))
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "gateway_configure", channel=1, enabled=True,
+         filters=[{"id": 0x100 + i} for i in range(5)])
+    transport.writes.clear()
+    call(server, "gateway_configure", channel=1, enabled=True,
+         filters=[{"id": 0x100}, {"id": 0x101}])
+    assert b"gR102\r" in transport.writes
+    assert b"gR103\r" in transport.writes
+    assert b"gR104\r" in transport.writes
+
+
+def test_gateway_filter_without_id_returns_envelope():
+    """MED-5: junk dict input must yield the envelope, not is_error."""
+    server = build_server(mock_state())
+    envelope = call(server, "gateway_configure", channel=1,
+                    enabled=True, filters=[{"mask": 5}])
+    assert envelope["ok"] is False
+    assert envelope["error_type"]
+    assert "id" in envelope["error"]
 
 
 # -------------------------------------------------- firmware (P6.5)

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from functools import wraps
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .analyzer import AggregatedMessage
 from .dbc import DbcError, DbcRegistry, MessageInfo, SignalInfo
@@ -20,6 +20,9 @@ from .models import CanFrame, DeviceIdentity
 from .traces import TraceHeader, TraceRow
 from .transmit import TxEngine
 from .transport import SerialTransport, TransportError
+
+if TYPE_CHECKING:
+    from .tools_bomber import BomberRun  # cycle-breaker: types only
 
 
 class ServerState:
@@ -37,9 +40,9 @@ class ServerState:
         self.filters = FilterSet()
         self.transmit: TxEngine | None = None
         self.gateway = GatewayConfig()
-        # Background bomber run (tools_bomber.BomberRun); typed loosely
-        # to avoid a harness <-> tools_bomber import cycle.
-        self.bomber = None
+        # Background bomber run; TYPE_CHECKING import breaks the
+        # harness <-> tools_bomber cycle (tools_bomber imports harness).
+        self.bomber: BomberRun | None = None
 
     def make_session(self, port: str) -> DeviceSession:
         return self._session_factory(port)
@@ -58,8 +61,12 @@ def _default_session_factory(port: str) -> DeviceSession:
 # ------------------------------------------------------------- envelope
 
 #: Errors that become an envelope instead of escaping the tool.
+#: KeyError/TypeError/IndexError cover junk dict input from LLM
+#: clients reaching tool internals (MED-5): the envelope convention
+#: must hold for every tool, not just the domain ones.
 GUARDED_ERRORS = (
     DeviceError, DbcError, TransportError, OSError, ValueError,
+    KeyError, TypeError, IndexError,
 )
 
 

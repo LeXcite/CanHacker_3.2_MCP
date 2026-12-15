@@ -131,12 +131,17 @@ class GatewayConfig:
         return config
 
 
-def gateway_commands(channel_config: GatewayChannelConfig) -> list[bytes]:
+def gateway_commands(channel_config: GatewayChannelConfig,
+                     clear_slots: int = 0) -> list[bytes]:
     """Device commands programming one source channel's forwarding.
 
     Order matters: the G toggle first, then for every filter slot a
     disable (``gR``) before the id/mask/enable triple -- the spec
     requires a filter to be off before reconfiguration.
+
+    ``clear_slots`` disables stale tail slots when the new filter
+    set is SHORTER than the previously programmed one (the device
+    would otherwise keep forwarding through the old ids/masks).
     """
     commands = [protocol.cmd_gateway(channel_config.channel,
                                      channel_config.enabled,
@@ -153,4 +158,7 @@ def gateway_commands(channel_config: GatewayChannelConfig) -> list[bytes]:
         commands.append(
             protocol.cmd_gw_filter_enable(
                 channel_config.channel, index, gateway_filter.frame_type))
+    for index in range(len(channel_config.filters), clear_slots):
+        commands.append(
+            protocol.cmd_gw_filter_disable(channel_config.channel, index))
     return commands

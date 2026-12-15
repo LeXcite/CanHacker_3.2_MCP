@@ -249,13 +249,15 @@ def register_device_tools(server: MCPServer,
     def bus_stats(reset: bool = False) -> dict:
         """Per-channel RX/TX/error counters for this session.
 
-        Counters cover the whole session; ``reset=True`` zeroes them
-        after reading (measurement-window pattern).
+        Counters cover the whole session; ``reset=True`` returns the
+        accumulated window and zeroes the counters for the next one
+        (measurement-window pattern).
         """
         session = state.require_session()
+        stats = session.stats.snapshot()
         if reset:
             session.stats.reset()
-        return {"stats": session.stats.snapshot()}
+        return {"stats": stats}
 
     @server.tool()
     @guard
