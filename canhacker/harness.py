@@ -34,6 +34,9 @@ class ServerState:
         self.dbc = DbcRegistry()
         self.filters = FilterSet()
         self.transmit: Optional[TxEngine] = None
+        # Background bomber run (tools_bomber.BomberRun); typed loosely
+        # to avoid a harness <-> tools_bomber import cycle.
+        self.bomber = None
 
     def make_session(self, port: str) -> DeviceSession:
         return self._session_factory(port)
