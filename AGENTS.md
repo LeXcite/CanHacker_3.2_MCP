@@ -235,29 +235,43 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   - cantools 46 API gotchas: `Database.messages` (no `.db`);
     `Message.is_multiplexed` is True for EVERY message (unreliable) —
     count via `Signal.is_multiplexer` instead; `load_file(strict=)`.
-- **Package status (v0.1.0, 177 tests, 93% cov, 12 commits
-  `f810e7e..a376f27` + docs/spikes; live E2E accepted via MCP):**
+- **Package status (v0.2.0, 284 tests + 2 COM8 skips, 93% cov,
+  20 commits `f810e7e..7d222b3` + docs/spikes; live E2E accepted
+  via MCP):**
   `canhacker/models.py` (frozen pydantic domain models),
   `protocol.py` (command builders per 2021-12 spec + probe-discovered
   L/P), `parser.py` (ParsedResponse/ResponseKind + RX line parser),
   `transport.py` (Transport protocol, MockTransport, SerialTransport
   with COM8-death reopen), `device.py` (DeviceSession state machine,
   latch rule, ack/fire-and-forget split per probes 19-20, RX
-  interleaving), `analyzer.py` (CaptureBuffer ring, MessageAggregator
-  changed-byte mask, BusStats + rate/load helpers), `traces.py` (TEXT
-  v2/v3 reader/writer, byte-stable golden round-trips, `.cmt`,
-  filter_rows, frames_to_trace), `dbc.py` (DbcRegistry + decode
-  service over cantools 46), `harness.py` (ServerState, ok/fail
-  envelope, serializers), `tools_device.py`/`tools_traces.py`/
-  `tools_dbc.py` (19 MCP tools incl. capture aggregate + bus_stats),
-  `server.py` + `__main__.py` (stdio entry,
-  `python -m canhacker` / console script `canhacker`).
-  TDD evidence: `docs/releases/0.1.0/tdd.md`. OpenCode registration:
-  repo-root `opencode.json` (local MCP). Stdio smoke:
-  `spikes/mcp_stdio_smoke.py` (PASS: initialize -> 18 tools -> call).
-  Live E2E (P7.7, via MCP tools only): connect -> configure -> open ->
-  send -> capture+save trace -> read back -> dbc_load/decode/
-  decode_rows on the golden Audi trace — all ok.
+  interleaving, RLock for the TX thread), `analyzer.py` (CaptureBuffer
+  ring, MessageAggregator changed-byte mask, BusStats + rate/load
+  helpers), `filters.py` (HW id+mask slots 0-13/14-27, ranges with
+  exclusion, JSON), `transmit.py` (TxEngine: periodic tasks, loop
+  control, fake-clock tick), `bomber.py` (declarative ID sweep,
+  patterns, xor8/sum8 CRC, background runs), `gateway.py` (per-channel
+  forwarding rules, gR/gF/gf/gS, JSON), `crc.py` (SAE J1850 CRC-8,
+  check 0x4B; Tank500/HavalF7 aliases; byte 44/45 counter pair),
+  `firmware.py` ([Firmware] header parse + vendor scan), `selftest.py`
+  (CH1->CH2 loopback), `traces.py` (TEXT v2/v3 reader/writer,
+  byte-stable golden round-trips, `.cmt`, filter_rows,
+  frames_to_trace), `dbc.py` (DbcRegistry + decode service over
+  cantools 46), `harness.py` (ServerState, ok/fail envelope,
+  serializers), `resources.py` (6 MCP resources; mcp 2.x quirk:
+  templates need `{+path}` + ResourceSecurity(reject_absolute_paths=
+  False); template list via list_resource_templates; payload field
+  `.content`), `prompts.py` (5 guided prompts), 8 `tools_*.py`
+  families = **38 MCP tools** (device 11, transmit 3, bomber 4,
+  filters 4, gateway 5, firmware 1, traces 3, dbc 7), `server.py` +
+  `__main__.py` (stdio entry, `python -m canhacker` / console script
+  `canhacker`).
+  TDD evidence: `docs/releases/0.2.0/tdd.md` (cycles 1-18).
+  OpenCode registration: repo-root `opencode.json` (local MCP).
+  Stdio smoke: `spikes/mcp_stdio_smoke.py` (PASS: initialize ->
+  tools -> call). Live E2E (P7.7, via MCP tools only): connect ->
+  configure -> open -> send -> capture+save trace -> read back ->
+  dbc_load/decode/decode_rows on the golden Audi trace — all ok.
+  Release notes: `CHANGELOG.md`.
   Ops note: to reload server code in a live OpenCode session, kill the
   `python -m canhacker` processes; OpenCode respawns on the next tool
   call (COM8 is freed with the process).

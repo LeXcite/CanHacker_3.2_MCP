@@ -38,12 +38,12 @@ Project config (`opencode.json` in the repo root):
 }
 ```
 
-## Tools (19)
+## Tools (38)
 
 Every tool returns the envelope `{"ok": true, ...}` or
 `{"ok": false, "error": ..., "error_type": ...}`.
 
-### Device
+### Device (11)
 
 | Tool | Purpose |
 |------|---------|
@@ -55,10 +55,53 @@ Every tool returns the envelope `{"ok": true, ...}` or
 | `channel_close` | Close a channel; config commands work again |
 | `can_send` | Transmit one frame (11/29-bit, data, RTR) |
 | `can_receive` | Next received frame, or null when quiet |
-| `capture` | Ring-buffer capture for N seconds; per-channel rate + bus-load estimates, optional aggregate (unique messages + changed-byte mask) and trace save |
+| `capture` | Ring-buffer capture for N seconds; per-channel rate + bus-load estimates, optional aggregate (unique messages + changed-byte mask), filtering and trace save |
 | `bus_stats` | Per-channel RX/TX/error counters for the session |
+| `selftest` | CH1->CH2 loopback check with diagnostics |
 
-### Traces
+### Transmit (3)
+
+| Tool | Purpose |
+|------|---------|
+| `transmit_start` | Periodic TX task (period, count; `count=0` = unlimited) |
+| `transmit_status` | Running tasks + progress |
+| `transmit_stop` | Stop a task by id |
+
+### Bomber (4)
+
+| Tool | Purpose |
+|------|---------|
+| `bomber_sweep` | Synchronous ID sweep: patterns, step, direction, optional CRC byte (xor8/sum8); FOUND = same-id RX within the window |
+| `bomber_start` | Background sweep, returns a run id |
+| `bomber_status` | Progress / results of a background run |
+| `bomber_stop` | Cancel a running sweep |
+
+### Filters (4)
+
+| Tool | Purpose |
+|------|---------|
+| `filter_configure` | Per-channel HW filters (id+mask, device slots 0-13) and ranges with exclusion |
+| `filters_status` | Current filter set (host model + device slots) |
+| `filter_save` | Persist the filter set to JSON |
+| `filter_load` | Load a filter set from JSON |
+
+### Gateway (5)
+
+| Tool | Purpose |
+|------|---------|
+| `gateway_configure` | Per-source-channel forwarding rules + HW/range filters (device `gR`/`gF`/`gf`/`gS`) |
+| `gateway_control` | Toggle forwarding on a channel (`G<ch><s>[r]`) |
+| `gateway_status` | Current gateway config |
+| `gateway_save` | Persist to JSON (CBA parity) |
+| `gateway_load` | Load from JSON |
+
+### Firmware (1)
+
+| Tool | Purpose |
+|------|---------|
+| `firmware_list` | Inventory `.fw`/`.fw2` packages with parsed `[Firmware]` headers (defaults to the vendor UBT tree) |
+
+### Traces (3)
 
 | Tool | Purpose |
 |------|---------|
@@ -66,7 +109,7 @@ Every tool returns the envelope `{"ok": true, ...}` or
 | `trace_query` | Filter rows by ID / channel / time / text |
 | `trace_write` | Write frame dicts to a TEXT v3 trace |
 
-### DBC
+### DBC (7)
 
 | Tool | Purpose |
 |------|---------|
@@ -76,6 +119,23 @@ Every tool returns the envelope `{"ok": true, ...}` or
 | `dbc_message` | One message with its full signal index |
 | `dbc_decode` | Decode one frame (value tables resolved) |
 | `dbc_decode_rows` | Decode trace rows against a DBC |
+| `dbc_crc_template` | CRC templates: SAE J1850 / Tank 500 / Haval F7; byte 44/45 counter+checksum pair |
+
+## Resources & prompts
+
+Resources (read via `resources/read`):
+
+| URI | Content |
+|-----|---------|
+| `device://info` | Session state + identity (JSON) |
+| `protocol://spec` | Text-protocol quick reference |
+| `trace://{+path}` | Raw trace file content |
+| `dbc://{+path}` | Raw DBC file content |
+| `filters://current` | Live filter set (JSON) |
+| `gateway://current` | Live gateway config (JSON) |
+
+Prompts (guided workflows): `capture_session`, `dbc_explore`,
+`trace_analysis`, `bomber_sweep`, `firmware_upgrade`.
 
 ## Architecture
 
@@ -85,12 +145,22 @@ canhacker/
   protocol.py    text-protocol command builders (2021-12 spec)
   parser.py      response + RX frame line parser
   transport.py   Transport protocol, MockTransport, SerialTransport
-  device.py      DeviceSession state machine (latch rule, RX queue)
+  device.py      DeviceSession state machine (latch rule, RX queue, RLock)
   analyzer.py    capture ring buffer, message aggregator, bus stats
+  filters.py     HW + range filter model (device slots, JSON)
+  transmit.py    TxEngine: periodic tasks, loop control, fake clock
+  bomber.py      declarative ID sweep engine + background runs
+  gateway.py     gateway routing model (JSON persistence)
+  crc.py         SAE J1850 CRC-8 + byte 44/45 counter templates
+  firmware.py    .fw/.fw2 [Firmware] header parsing + tree scan
+  selftest.py    CH1->CH2 loopback scenario
   traces.py      TEXT v2/v3 reader/writer, queries, .cmt
   dbc.py         DBC registry + decode service (cantools 46)
   harness.py     server state, error envelope, serializers
-  tools_*.py     MCP tool families (device / traces / dbc)
+  resources.py   MCP resources (device/protocol/trace/dbc/filters/gateway)
+  prompts.py     MCP prompts (capture/dbc/trace/bomber/firmware)
+  tools_*.py     MCP tool families (device / filters / transmit /
+                 bomber / gateway / firmware / traces / dbc)
   server.py      build_server + stdio entry point
 ```
 
@@ -103,6 +173,9 @@ Design notes:
   `S`/`C` (speed/close) with `Y` plus identity queries; `O`/`t`/`U`/
   filters/gateway are silent. The session splits commands into
   ack-required vs fire-and-forget accordingly.
+- The TX engine thread shares the wire with tool calls: the session
+  wraps send/receive/fire in an `RLock`; periodic timing starts after
+  the actual send (no burst catch-up).
 - COM8 is flaky mid-burst (dies and recovers); the transport
   tolerates death by reopening.
 - Trace files round-trip **byte-stably** against the user's golden
@@ -111,7 +184,7 @@ Design notes:
 ## Development
 
 ```bash
-python -m pytest              # 177 tests
+python -m pytest              # 284 tests, 2 skipped (live COM8)
 python -m pytest --cov=canhacker --cov-report=term
 python spikes/mcp_stdio_smoke.py   # raw stdio JSON-RPC smoke
 ```

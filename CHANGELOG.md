@@ -1,0 +1,63 @@
+# Changelog
+
+## 0.2.0 (2026-12-16, night batch)
+
+Completes the Phase 3/5/6/7 feature surface and the MCP polish layer
+on top of the v0.1.0 skeleton. 38 tools, 6 resources, 5 prompts;
+284 tests, 93% coverage.
+
+### Added
+
+- **Analyzer core (P3.1/P3.3/P3.6):** `analyzer.py` — CaptureBuffer
+  ring (drop-oldest, per-channel demux), MessageAggregator (unique
+  messages + changed-byte mask), BusStats (rate + bus-load);
+  `capture` and `bus_stats` tools.
+- **Channel filters (P3.2):** `filters.py` — HW id+mask filters
+  (device slots 0-13/14-27) and ranges with exclusion, JSON
+  persistence; `filter_configure` / `filters_status` / `filter_save`
+  / `filter_load`; capture applies filters (`filtered_out`).
+- **Loopback selftest + stress (P3.7/P3.8):** `selftest.py`
+  CH1->CH2 scenario with diagnostics; 8000 fps throughput tests.
+- **TX engine (P3.4/P3.5):** `transmit.py` TxEngine — periodic
+  tasks, loop/count control (count=0 unlimited), fake-clock `tick`
+  for tests + background thread; session RLock so the TX thread
+  shares the wire; `transmit_start` / `transmit_status` /
+  `transmit_stop`.
+- **Bomber (P6.2):** `bomber.py` — declarative ID sweep (up/down +
+  step, zeros/increment patterns, xor8/sum8 CRC byte), FOUND =
+  same-id RX within the window; `bomber_sweep` (sync) +
+  `bomber_start` / `bomber_status` / `bomber_stop` (background).
+- **Gateway (P6.3/P6.4):** `gateway.py` — per-source-channel
+  forwarding rules + HW/range filters, `gR`/`gF`/`gf`/`gS` device
+  programming, JSON persistence; `gateway_configure` /
+  `gateway_control` / `gateway_status` / `gateway_save` /
+  `gateway_load`.
+- **Firmware listing (P6.5):** `firmware.py` — `[Firmware]` header
+  parsing + vendor-tree scan (13 packages); `firmware_list` tool.
+- **CRC templates (P5.5):** `crc.py` — SAE J1850 CRC-8 (poly 0x1D,
+  init 0xFF, xor-out 0xFF; check 0x4B verified against the RevEng
+  catalogue), Tank 500 / Haval F7 family aliases, byte 44/45
+  counter+checksum pair check; `dbc_crc_template` tool.
+- **Resources (P7.2):** `device://info`, `protocol://spec`,
+  `trace://{+path}`, `dbc://{+path}`, `filters://current`,
+  `gateway://current`.
+- **Prompts (P7.3):** `capture_session`, `dbc_explore`,
+  `trace_analysis`, `bomber_sweep`, `firmware_upgrade`.
+
+### Changed
+
+- Session `send`/`receive`/`fire_commands` wrapped in an RLock
+  (TX thread safety).
+- Capture ring keeps the most recent `max_frames` and counts
+  `dropped`; aggregate mode folds frames into unique messages.
+- mcp 2.x API adopted for resources/prompts (async list/read/get;
+  `{+path}` templates with lifted absolute-path security).
+
+## 0.1.0 (2026-12-16)
+
+- Domain models, text-protocol codec (2021-12 spec + probe
+  discoveries), Mock/Serial transports, DeviceSession state machine
+  (latch rule, ack/fire-and-forget split), TEXT v2/v3 trace
+  reader/writer with byte-stable golden round-trips, DBC registry +
+  decode over cantools 46, 18 MCP tools over the ok/fail envelope,
+  stdio entry point, OpenCode registration.

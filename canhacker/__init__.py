@@ -5,4 +5,4 @@ capture/analyze/transmit CAN, run bombers, decode DBC databases, manage
 traces. Transport is a custom ASCII text protocol over USB CDC (COM port).
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

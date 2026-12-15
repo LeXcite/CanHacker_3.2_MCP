@@ -32,6 +32,14 @@ can_send / can_receive / capture. Traces and DBCs are file-based and
 need no device: trace_read / trace_query / trace_write, dbc_load ->
 dbc_list / dbc_message / dbc_decode / dbc_decode_rows.
 
+Advanced families: filters (HW id+mask, ranges), transmit (periodic
+tasks), bomber (ID sweeps), gateway (channel forwarding rules),
+firmware_list (.fw/.fw2 packages), dbc_crc_template (Tank 500 /
+Haval F7 / byte 44-45 counters). Resources expose device info, the
+protocol spec, trace/dbc files and live filter/gateway state; prompts
+guide capture, DBC exploration, trace analysis, bomber sweeps and
+firmware upgrades.
+
 Every tool returns {"ok": true, ...} or
 {"ok": false, "error": ..., "error_type": ...}.
 """
@@ -44,9 +52,10 @@ def build_server(state: Optional[ServerState] = None) -> MCPServer:
     server = MCPServer(
         name="canhacker",
         title="CAN Hacker",
-        version="0.1.0",
+        version="0.2.0",
         description=("Drive the CAN-Hacker 3.2 device: channels, "
-                     "capture, transmit, traces, DBC decode."),
+                     "capture, transmit, bombers, gateway, filters, "
+                     "traces, DBC decode, firmware listing."),
         instructions=_INSTRUCTIONS,
     )
     register_device_tools(server, state)
