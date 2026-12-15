@@ -177,6 +177,48 @@ def test_start_twice_is_idempotent():
     engine.stop()
 
 
+def test_stop_returns_bool_and_resets_error():
+    """MED-1: a COM-death error must not make the engine restart-proof."""
+    import time as _time
+
+    def bad_send(frame):
+        raise RuntimeError("COM died")
+
+    engine = TxEngine(bad_send, clock=_time.monotonic)
+    engine.add(**task(period_ms=10))
+    engine.start()
+    deadline = _time.monotonic() + 1.0
+    while _time.monotonic() < deadline and engine.error is None:
+        _time.sleep(0.01)
+    assert engine.error is not None          # loop halted on the error
+    assert engine.stop() is True
+    assert engine.error is None              # restartable after stop
+    assert engine.running is False
+
+
+def test_stop_timeout_keeps_the_live_thread():
+    """MED-1: join timeout must not drop the reference to a live thread."""
+    import threading
+    import time as _time
+
+    release = threading.Event()
+
+    def blocking_send(frame):
+        release.wait(2.0)
+
+    engine = TxEngine(blocking_send, clock=_time.monotonic)
+    engine.add(**task(period_ms=10))
+    engine.start()
+    deadline = _time.monotonic() + 1.0
+    while _time.monotonic() < deadline and not engine.running:
+        _time.sleep(0.01)
+    assert engine.stop(timeout=0.05) is False   # thread still blocked
+    assert engine.running is True
+    release.set()
+    assert engine.stop(timeout=2.0) is True
+    assert engine.running is False
+
+
 # ------------------------------------------------------------ status
 
 

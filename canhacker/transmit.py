@@ -126,11 +126,14 @@ class TxEngine:
                              rtr=rtr, fd=fd, brs=brs, dlc=dlc)
         except ValueError as exc:
             raise ValueError(f"bad frame shape: {exc}") from exc
-        task = TxTask(task_id=self._next_id, channel=channel,
-                      frame_id=frame_id, data=data,
-                      extended_id=extended_id, rtr=rtr, fd=fd, brs=brs,
-                      dlc=dlc, period_s=period_ms / 1000.0, count=count)
+        # task_id is assigned UNDER the lock: mcp runs sync tools in
+        # threads, so two parallel adds must not collide on an id.
         with self._lock:
+            task = TxTask(task_id=self._next_id, channel=channel,
+                          frame_id=frame_id, data=data,
+                          extended_id=extended_id, rtr=rtr, fd=fd,
+                          brs=brs, dlc=dlc,
+                          period_s=period_ms / 1000.0, count=count)
             record = _Record(task=task, frame=frame,
                              next_due=self._clock())
             self._records[task.task_id] = record
@@ -201,13 +204,25 @@ class TxEngine:
             target=self._loop, name="canhacker-tx", daemon=True)
         self._thread.start()
 
-    def stop(self, timeout: float = 2.0) -> None:
-        """Signal the thread to stop and wait for it."""
+    def stop(self, timeout: float = 2.0) -> bool:
+        """Signal the thread to stop and wait for it.
+
+        Returns True when the thread is confirmed stopped, False when
+        the join timed out (the thread is still alive and ticking --
+        the reference is kept so a later stop() can finish the job).
+        A clean stop also clears the engine-level error, making the
+        engine restartable after a COM death (MED-1).
+        """
         self._stop.set()
         thread = self._thread
         if thread is not None:
             thread.join(timeout=timeout)
-        self._thread = None
+            if thread.is_alive():
+                return False
+        with self._lock:
+            self._thread = None
+            self._error = None
+        return True
 
     def _loop(self) -> None:
         while not self._stop.is_set():

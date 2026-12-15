@@ -478,6 +478,41 @@ def test_transmit_start_rejects_bad_task():
     assert "period_ms" in envelope["error"]
 
 
+def test_transmit_start_is_all_or_nothing():
+    """LOW-10: a bad spec later in the list leaves no partial tasks."""
+    state = mock_state()
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    envelope = call(server, "transmit_start", tasks=[
+        {"channel": 1, "frame_id": 0x111, "period_ms": 100},
+        {"frame_id": 0x222, "period_ms": 100},   # no channel key
+    ])
+    assert envelope["ok"] is False
+    assert "channel" in envelope["error"]
+    status = call(server, "transmit_status")
+    assert status["tasks"] == []          # no partial task set
+    assert state.transmit is None
+
+
+def test_device_disconnect_stops_background_runs():
+    """MED-8: disconnect halts TX/bomber threads and clears the state."""
+    state = mock_state()
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "channel_open", channel=1)
+    call(server, "transmit_start", tasks=[
+        {"channel": 1, "frame_id": 0x111, "period_ms": 10}])
+    call(server, "bomber_start", channel=1, id_start=0, id_end=3,
+         window_ms=50)
+    disconnected = call(server, "device_disconnect")
+    assert disconnected["ok"] is True
+    assert state.transmit is None
+    assert state.bomber is None
+    status = call(server, "transmit_status")
+    assert status == {"ok": True, "running": False,
+                      "tasks": [], "error": None}
+
+
 # ------------------------------------------------------------ bomber
 
 

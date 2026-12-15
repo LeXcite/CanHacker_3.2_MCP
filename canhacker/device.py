@@ -167,15 +167,17 @@ class DeviceSession:
 
     def close(self) -> None:
         """Close the transport and reset all state."""
-        self._transport.close()
-        self._state = DeviceState.DISCONNECTED
-        self._identity = None
-        self._channels = {1: ChannelState.CLOSED, 2: ChannelState.CLOSED}
-        self._buffer = b""
-        self._rx.clear()
-        self._stats.reset()
-        self._speeds.clear()
-        self._fd_speeds.clear()
+        with self._lock:
+            self._transport.close()
+            self._state = DeviceState.DISCONNECTED
+            self._identity = None
+            self._channels = {1: ChannelState.CLOSED,
+                              2: ChannelState.CLOSED}
+            self._buffer = b""
+            self._rx.clear()
+            self._stats.reset()
+            self._speeds.clear()
+            self._fd_speeds.clear()
 
     # -------------------------------------------------------- channels
 
