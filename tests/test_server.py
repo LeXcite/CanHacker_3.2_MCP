@@ -622,6 +622,36 @@ def test_gateway_configure_without_session_still_saves():
     assert status["gateway"]["1"]["enabled"] is True
 
 
+# -------------------------------------------------- firmware (P6.5)
+
+
+def test_firmware_list_tool_default_directory():
+    server = build_server(mock_state())
+    envelope = call(server, "firmware_list")
+    assert envelope["ok"] is True
+    assert envelope["count"] == 13
+    versions = {entry["version"] for entry in envelope["firmware"]}
+    assert "2.2.8.67" in versions and "2.3.24.122" in versions
+    formats = {entry["format"] for entry in envelope["firmware"]}
+    assert formats <= {"fw", "fw2"}
+
+
+def test_firmware_list_tool_explicit_directory(tmp_path):
+    server = build_server(mock_state())
+    envelope = call(server, "firmware_list", directory=str(tmp_path))
+    assert envelope["ok"] is True
+    assert envelope["count"] == 0
+    assert envelope["firmware"] == []
+
+
+def test_firmware_list_tool_missing_directory(tmp_path):
+    server = build_server(mock_state())
+    envelope = call(server, "firmware_list",
+                    directory=str(tmp_path / "nowhere"))
+    assert envelope["ok"] is True
+    assert envelope["count"] == 0
+
+
 # ---------------------------------------------------------------- traces
 
 def test_trace_read_paging():
@@ -715,6 +745,7 @@ def test_server_lists_all_tools():
         "filter_load",
         "gateway_configure", "gateway_control", "gateway_status",
         "gateway_save", "gateway_load",
+        "firmware_list",
         "trace_read", "trace_query", "trace_write",
         "dbc_load", "dbc_unload", "dbc_list", "dbc_message",
         "dbc_decode", "dbc_decode_rows",
