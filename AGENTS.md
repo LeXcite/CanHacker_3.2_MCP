@@ -1,0 +1,211 @@
+# CAN Hacker Project — Agent Knowledge
+
+## Project Goal
+
+Build a full-featured **MCP server** (`canhacker`) that replaces the native
+**CarBUSAnalyzer** desktop program. The agent (OpenCode) must be able to drive
+the CAN-Hacker 3.2 device fully autonomously: connect, configure channels,
+capture/analyze/transmit CAN (and LIN, if the option is present), run bombers,
+decode DBC databases, manage traces, update firmware — everything the native
+program does, minus the GUI.
+
+## Hardware: CAN-Hacker 3.2 (CAN-Hacker v3.x family)
+
+- Dual-channel CAN interface (ISO 11898-2), DB9 connector, no case (bare board).
+- CAN voltage tolerance: -42...+42 V (manual says -48...+48 V on lines).
+- CAN speed: 10 kbit/s ... 1 Mbit/s per channel.
+- Throughput: 4000 or 8000 frames/s depending on firmware.
+- USB 2.0 **Virtual COM Port** (CDC class, STMicroelectronics VCP driver on
+  Win10/11). Power 5 V from USB, max 200 mA. → All host communication is a
+  custom serial protocol over the COM port.
+- 2x CAN channels with switchable 120 Ohm termination resistors (DIP switch on
+  board, ON = resistor connected).
+- Optional LIN analyzer: 1 channel, 2400...38400 bit/s, requires physical LIN
+  module on connector XP3 + activation key + dedicated firmware.
+- Optional CAN-Coder (KIA/Hyundai programming), OBD2 cable.
+- J1939 compatible. CAN Gateway mode. Fault-tolerant CAN (ISO 11898-3) and
+  SW-CAN (SAE J2411 / GMLAN) supported as bus types.
+- Firmware loaded by **UBT** utility (ships with CarBUSAnalyzer). Force-boot:
+  jumper CLK-GND on connector XP1, then flash, then remove jumper.
+- Self-test: loop channel 1 to channel 2 with the supplied cable (yellow wire
+  to orange wire, white to white), equal speeds, terminators ON, TX frame from
+  CH1 must appear in CH2 RX window.
+- DB9 pinout: 1=CAN Low ch1, 2=unused, 3=LIN, 4=+12V (for LIN), 5=CAN High
+  ch2, 6=CAN High ch1, 7=GND, 8=GND, 9=CAN Low ch2.
+- CAN cable wire colors: yellow/black=CAN Low ch1, yellow/white=CAN High ch1,
+  orange/black=CAN Low ch2, orange/white=CAN High ch2, black=GND.
+  LIN cable: red=+battery, blue=LIN bus, black=GND.
+- Official site: https://canhacker.ru/проектy/can-hacker-3/
+  (product page, firmware guide, trace format page, LIN analyzer page).
+- Manual PDF: `C:\Users\LeX\Downloads\CH3x-RUS-20240531_COMMON.pdf`
+  (v3.2/v3.3 manual, 29 pages, RU). Text extract: `docs/reference/device-manual.txt`.
+
+## Software: CarBUSAnalyzer (the program being replaced)
+
+- Current version: **0.10.40.919-r4399** (full Inno Setup installer in
+  `C:\Users\LeX\Downloads\CarBUSAnalyzer-0.10.40.919-r4399-full.exe`).
+- Extracted copy of the installed tree lives in `vendor/carbus-analyzer/`
+  (CarBUSAnalyzer.exe, ChakraCore.dll, UBT/, Language/, Style/, Fonts/,
+  changelog.rus, manuals).
+- Implementation: native **x64 Free Pascal** app (FPC RTL markers in `.cca`
+  section; custom sections `.ema`/`.cca`), unusual for Ghidra but workable.
+- Hosts **ChakraCore.dll** — JavaScript engine used for CAN/LIN bomber scripts.
+- UI strings/localization: INI-format `.lng` files (`Language/Russian.lng`,
+  874 lines) — complete map of program features via form/component names
+  (copy in `docs/reference/carbusanalyzer-ru.lng`).
+- Feature surface (forms in Russian.lng):
+  - Device: TdlgDeviceConfigure, TdlgDeviceInfo, TdlgChannelConfigure,
+    TdlgBitRate, TdlgBitRateLIN, TdlgDevChanSpeedInfo, TFrameDeviceChannel.
+  - Receive: TframeReceive, TframeReceiveChannel, TfrmStream, TfrmFilter,
+    TdlgHWFilterEdit, TdlgRangeFilterEdit/Ex, TdlgMarker/List,
+    TdlgLogSettings, aggregator of unique messages, changed-byte highlight.
+  - Transmit: TfrmTransmit, TframeCANTasks, TframeBase8/64Tasks,
+    TdlMsgIdEdit, TdlgComment, RTR flag support, send acknowledgment toggle.
+  - Gateway: TdlgGatewayEdit (+ HW/range filters, saved to file).
+  - Bomber (brute force): TfrmBruteForceCAN, TfrmBruteForceLIN — ID sweep with
+    data patterns, JS scripts, mixed-format channels, computed CRC.
+  - DBC: TfrmDBCManager, TfrmDBCSignalViewer — CANdb/OpenDBC decode:
+    factor/offset, multiplexed signals, value tables (descriptions), Min/Max,
+    float handling, CRC templates (Tank 500, Haval F7, byte 44/45 counters).
+  - Tracer: TfrmTracer, TdlgTracerRow, TdlgTracerDelay, TdlgMarker —
+    trace editor: edit rows, comments, markers, move decoded to raw.
+  - License/registration (shareware), app settings (theme/style, fonts).
+- External trace formats parsed: CANwise (Marathon), Galileosky 7GIS (v1/v2),
+  Veki traces, 3-channel traces.
+- Firmware files (UBT/Firmware files/): CH-105, CH-407, CH-4FD, CH-723;
+  versions 2.2.8.67 and 2.3.24.122; `.fw` and `.fw2` variants. INI-like header
+  (`[Firmware]` PkgVersion, Signature, Device=CH3x/CH-P, Index, Version,
+  DeviceOptions, PkgOption) + `[Data]` binary payload (custom compression).
+- Changelog (cp1251, converted): `docs/reference/carbusanalyzer-changelog.txt`.
+
+## Trace File Format (TEXT, versions 2 and 3)
+
+Documented on the site (https://canhacker.ru/can-trace-format/) is v2, but
+the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
+
+- v2 header: `@ TEXT @ 2 @ <32|64> @ 1 @ <RowCount> @ <TimeMs> @ <hh:mm:ss.zzz> @`
+- v3 header: `@ TEXT @ 3 @ <32|64> @ 0 @ <RowCount> @ <TimeMs> @ <hh:mm:ss.zzz> @`
+  (extra `0` field after the bit-width; observed in all 7 user `.trc` files)
+- v2 line 2 device: `# <DeviceGUID> # <DeviceName> # <Source/COM port> #
+  <SourceBaudCode> # <Ch1Alias>,<Ch2Alias> # <Ch1BitrateCode>,<Ch2BitrateCode> #`
+- Data rows TAB-separated: `TimeStamp` (seconds,ms comma-separated) `Channel`
+  `Flags` (bitfield: 0001=29-bit, 0002=Error, 0004=CAN, 0008=RTR, 0020=BRS...)
+  `MsgID` (hex) `DLC` `Data` (hex, space-separated) `CRC` (for LIN) `ASCII`
+  `Comment`.
+- Related sidecar files seen in the user archive: `.cmt` (comment map,
+  `HEXID=label` per line) and `.canx` (XML `<CANbuseXport>` with `<mob>`
+  frame/signal definitions — CANalyzer-ecosystem format, NOT referenced by
+  CarBUSAnalyzer 0.10.40 strings; support is an open decision for P4).
+
+## Reverse Engineering Setup (REA + Ghidra)
+
+- **REA MCP** is connected in this harness (tools under `rea` namespace).
+- Ghidra: `D:\Code\Reverse\Ghidra`
+- JDK for Ghidra: `D:\Code\Reverse\jdk21`
+- Skill: `reverse-engineer-anything` (already installed).
+- **Rule: whenever something needs reverse engineering, use Ghidra through
+  REA.** Primary RE targets for this project:
+  1. `vendor/carbus-analyzer/CarBUSAnalyzer.exe` — host serial protocol with
+     the device, trace parsing, DBC decoding, gateway/bomber logic.
+  2. `vendor/carbus-analyzer/UBT/UBT.exe` — firmware upload protocol, device
+     identification (serial number, options, bootloader version).
+  3. Firmware `[Data]` payloads — device-side protocol implementation.
+
+## Key Facts / Decisions
+
+- **Device is connected: COM8**, `USB\VID_0483&PID_5740` (STM32 CDC VCP,
+  "Устройство с последовательным интерфейсом USB"), STM VCP driver installed.
+  Stale ghost entries exist for COM3/5/6/7 (previous ports of the same board).
+- Protocol probe evidence (2026-12-16), UPDATED after deeper probing:
+  - The protocol IS short ASCII commands terminated by CRLF. Full
+    single-char scan of all 95 printables (probe8) hit exactly **5**
+    commands: `B`, `C`, `L`, `P`, `V`. Confirmed responses:
+    - `V\r\n` -> `VB_2020_11_10r` (firmware build string; the `VB_` prefix
+      also occurs 3x inside `UBT.old.exe` strings — host-side awareness).
+      V answers WITHOUT CRLF too — terminator is optional/ignored.
+    - `S\r\n` -> `Y` early in a session, then SILENT (see state note below).
+    - `L\r\n` -> `pipvisicom_work` (registration Label; old CBA has 156x
+      "Label" strings — Pascal registration dialogs use Label/Pass pairs)
+    - `P\r\n` -> `AR09xF3ZoP` (registration Pass/key)
+    - `B\r\n` / `C\r\n` -> `Y` early in a session, then SILENT. B-family
+      (`B1`, `B2`, `B3`, `B500000`, `B1000000`, `B500K`, `BIN`, `BINMODE`)
+      all answered `Y` early on — any argument accepted, semantics TBD.
+    - `M*`, `R*`, `O*`, words (MODE, RAW, HEX, START, INFO, ID, SN,
+      XYZZY) are silent — not commands. `?\r\n` -> `0x07` once (early
+      probe), silent later — not a command.
+  - **State-change finding (probe9, 3 cycles), UPDATED by probes 15-17:**
+    V and L/P stay alive across the whole session, but S/B/C answer `Y`
+    only early (first seconds after port open) and then go silent — and by
+    probes 15-17 the `Y` window does not reproduce even on fresh port
+    opens; ALL config commands, carbus-lib SYNC variants, and CBA binary
+    records are silent (only V answers). Hypothesis: S/B/C toggle device
+    STATE (e.g. B = binary mode, C = CAN control, S = status/sleep) and the
+    device is now latched in a non-default state persisting across port
+    opens/DTR pulses. Power-cycle is the decider experiment.
+    `passive listen` after open: device emits nothing on its own.
+  - `visicom` / `AR09` strings are NOT in any host binary (new CBA, old CBA
+    0.7.21, both UBTs, firmware files) -> Label/Pass values live in the
+    device itself (license area in MCU flash).
+  - Early conclusion "framed binary protocol" is WRONG — corrected.
+    carbus-lib binary protocol v22 (SYNC `A5 00 A5 00` -> expect
+    `5A 00 5A 00`) is silent on this firmware at EVERY baud 9600..921600,
+    before/after text wake, in bursts of 5, and with variants
+    (`5A 00 5A 00`, `A5 01`, 4x00, 4xFF) -> firmware VB_2020_11_10r
+    predates v22, OR binary mode needs an unlock command (`B` -> `Y`
+    prime candidate; test B-then-SYNC pending). Remaining mystery: the
+    full command table (capture config, start/stop RX, TX, filters,
+    stats...) — Phase 1 RE must enumerate it.
+  - **RE round 2 (Ghidra CBA_EMA, probes 8-17 evidence):** full CBA class
+    stack recovered from RTTI: `Device.Manager`, `Device.Binary`,
+    `Proto.Device.Binary`, `Transport.Serial`, `Device.Keys256.GY`/
+    `Keys128.GY`, **`Velthuis.XorShifts`** (cipher), device families
+    CH_v3/CH_P(+FDL)/CH_OBD/CG + channel classes per STM32 clock. CBA
+    binary record wire format decoded: `[cmd, seq, a1, len, payload]`,
+    seq = auto counter mod 256; Init sends cmds 1 (a1=3), 5 (payload
+    dword array 256/1024/3840/2/3/8/0/1), 2, 17, 7 (0x60-byte key-table
+    record); feature bitmask marks cmds {1,7,17,255} special; key exchange
+    confirmed by "Device can't decode keys for " + 512x0x60 key table +
+    checksum-selected record. Five device classes share frame dispatcher
+    0xaebb90. fw-changelog.rus is **UTF-8**; fw 2.3.24 changed the USB
+    command handling mechanism (candidate for the dialect split).
+    Full details: `docs/reference/device-session.md` (RE round 2 section).
+  - **Architecture lean (pending power-cycle confirmation):** own
+    text-protocol driver on the official 2021-12 spec; every binary-path
+    variant is silent on the live device.
+  - No banner on port open (DTR reset produces nothing).
+  - COM8 is flaky mid-session: after a burst of probe commands the port died
+    (`ClearCommError failed ... The device does not recognize the command`)
+    and recovered on its own. All probe code must tolerate death+reopen.
+- Device identity (serial number, firmware model CH-105/407/4FD/723, options)
+  is read via protocol/UBT, not assumed.
+- **DECIDED (user):** MCP stack = **Python** (pyserial + mcp SDK + cantools +
+  pydantic + pytest). TypeScript/Node rejected (serialport prebuild risk on
+  Node 26; no cantools equivalent).
+- **DECIDED (user):** device has **2x CAN only** — no LIN module, no
+  CAN-Coder. LIN is stretch scope (phase 6S); CAN-Coder dropped.
+- **DECIDED (user):** working data in a folder separate from the repo:
+  **`D:\Code\CanHackerData\`** (traces/, dbc/, protocol-samples/).
+- **SACRED RULE (user):** the device must stay fully working. Do NOT touch
+  the firmware during development (no UBT rewrite, no force-boot jumper
+  unless the user asks), do not break existing behavior. Probes against
+  COM8 are read-only and must tolerate port resets. The user recently ran
+  a firmware update themselves via UBT (2026-12-16) — after it the device
+  answers `V` with `VB_2020_11_10r` and all commands work.
+- **User trace archive: `D:\Base\Legion\Tuning\Can\` — READ-ONLY reference,
+  never modify/move/delete.** Inventory:
+  - `Can Streams\` — 7 `.trc` TEXT **v3** recordings: ECUMASTER (Skoda
+    IgnitionON/OFF, WakeUp) and MQB (Audi A3 8V StartUp/Ignition/Ignition
+    off, Skoda Octavia A7 2014 Simos 12.1); `MQB Comments.cmt` (comment
+    map); `vw_mqb_2010.dbc` (551 KB).
+  - Root: `GolfMK4.dbc`, `mqb.dbc`, `M235iracing.canx` (XML CANbuseXport).
+  - `CanHacker\CarBUSAnalyzer-0.7.21.65-r1649-64\` — OLD CBA version
+    (UPX-packed UBT.old.exe, `fw-changelog.rus`, older firmware files).
+  - These serve as golden files for the trace parser (P4) and DBC spike (P5).
+- **DECIDED (user, "делай как будет лучше"):** bomber scripting = agent
+  discretion -> adopt the plan's recommendation: **declarative-first**
+  (ID sweep + data patterns cover ~90%), JS engine (quickjs) kept as a
+  Phase 6.5 escape hatch.
+- pyserial 3.5 already installed in the system Python 3.14.6.
+- Plan document: `docs/mcp.plan.md` (planner agent output, ends with WAITING
+  FOR CONFIRMATION). TODO list: `TODO.md`.
+- All project files are English (global rule); chat is Russian.

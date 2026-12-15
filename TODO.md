@@ -1,0 +1,131 @@
+﻿# TODO — canhacker MCP Server
+
+Derived from `docs/mcp.plan.md`. Locked decisions: **Python stack**
+(pyserial + mcp SDK + cantools); device = **2x CAN only** (no LIN module,
+no CAN-Coder — LIN is stretch scope); device connected on **COM8**; data
+folder = **`D:\Code\CanHackerData\`** (traces/, dbc/, protocol-samples/);
+bomber scripting = **declarative-first** (agent discretion, JS engine is
+a Phase 6.5 escape hatch).
+
+**SACRED RULE:** the device must stay fully working — probes are read-only,
+the firmware is NOT touched during development (no UBT rewrite/force-boot
+unless the user asks). User trace archive `D:\Base\Legion\Tuning\Can\` is
+READ-ONLY golden files.
+
+Tags: **[D]** = device-dependent, **[M]** = device-independent
+(mock transport / pure functions / RE only), **[U]** = user action.
+
+## Sprint 0 — Discovery & Environment (live)
+
+- [x] P0.1 [D] Confirm COM port of the newly connected device — COM8,
+      USB\VID_0483&PID_5740 (STM32 CDC VCP)
+- [x] P0.2 [D] Record serial + firmware model/version in docs/reference/device-session.md
+      — DONE: fw `VB_2020_11_10r` (V), serial `S0000000000000E89` (VS),
+      `H01` (VH), Label `pipvisicom_work` (L), Pass `AR09xF3ZoP` (P);
+      CH-model not directly readable yet (see P1.x)
+- [x] P0.3 [D] Confirm options via device read: expect CAN-only (no LIN/CAN-Coder)
+      — VH -> `H01` (Y=0: no extensions, X=1: CH 3.x family); no FD, no LIN,
+      no CAN-Coder bits; user confirmed no LIN module
+- [ ] P0.4 [D] Self-test baseline: CH1-CH2 loopback cable, frame appears on CH2
+- [x] P0.5 [U] Tech stack DECIDED: Python (pyserial + mcp + cantools)
+- [x] P0.6 [U] Data folder DECIDED: D:\Code\CanHackerData (traces/, dbc/, protocol-samples/)
+- [ ] P0.7 [D] Set up COM sniffing: proxy or USBPcap ready for live capture
+      (note: COM8 dies mid-burst and recovers — sniffing code must reopen)
+- [x] P0.8 [M] RE prep: locate protocol routines in CarBUSAnalyzer.exe via Ghidra/REA
+      — DONE: full protocol stack found (record builder FUN_00ad44a0, frame
+      dispatcher 0xaebb90 shared by 5 device classes, class table via RTTI,
+      key exchange). See device-session.md "RE round 2".
+
+## Phase 1 — Protocol Spike (RE + live sniffing in parallel)
+
+- [ ] P1.1 [M] RE CarBUSAnalyzer.exe: frame framing, opcodes, checksums
+      — partial: binary record wire format `[cmd,seq,a1,len]+payload`
+      decoded; Init cmd sequence (1,5,2,17,7) + key-table checksum decoded;
+      text command table comes from the 2021-12 spec, not from this RE
+      (host binary speaks the binary dialect)
+- [ ] P1.2 [M] RE UBT.exe: firmware/bootloader upload protocol
+- [ ] P1.3 [D] Live COM sniffing of connect/identify/configure/RX/TX/stats ops
+- [ ] P1.4 [D->M] Record byte samples per operation (tests/samples/ + CanHackerData/protocol-samples/)
+- [ ] P1.5 [M] Document frame codec + opcode map in docs/protocol.md
+- [ ] P1.6 [M] Unit-test codec against recorded samples (RED first)
+- [ ] P1.7 [M] RE .fw [Data] payload format/compression
+      — partial: .fw payload = 4-byte LE uncompressed-size header +
+      custom compression (entropy ~8.0); fw2 magic `PLKZGH` unresolved
+
+## Phase 2 — Transport + Device Session
+
+- [ ] P2.1 [M] MockTransport interface + fake serial for tests
+- [ ] P2.2 [M] Serial transport wrapper (pyserial), timeouts, reconnect/backoff
+- [ ] P2.3 [M] Device session state machine (disconnected->connected->identified->configured)
+- [ ] P2.4 [M] Typed error model mapped to MCP error shape
+- [ ] P2.5 [D] Identity read: serial, model, firmware version, options
+- [ ] P2.6 [D] Integration test: connect/identify/disconnect on real device
+
+## Phase 3 — Analyzer Core
+
+- [ ] P3.1 [M] RX capture engine: ring buffer, channel demux, flag decode
+- [ ] P3.2 [M] HW filter (ID+mask) + range filters with exclusion
+- [ ] P3.3 [M] Aggregator of unique messages + changed-byte tracking
+- [ ] P3.4 [M] TX engine: single frame (ext ID, RTR, ack toggle)
+- [ ] P3.5 [M] TX sequences: periodic tasks, loop/count control
+- [ ] P3.6 [M] Statistics: per-channel counters, bus load
+- [ ] P3.7 [M->D] Self-test scenario (CH1-CH2 loopback) + real-device run
+- [ ] P3.8 [M] Throughput stress test at 4000/8000 fps on mock transport
+- [ ] P3.9 [D] Capture+transmit acceptance on real device
+
+## Phase 4 — Traces
+
+- [ ] P4.1 [M] Unified trace row model (immutable)
+- [ ] P4.2 [M] TEXT v2+v3 writer (header + device line + TAB rows; v3 has
+      the extra `0` field — see AGENTS.md)
+- [ ] P4.3 [M] TEXT v2+v3 reader + golden-file round-trip tests; golden
+      files = user archive `D:\Base\Legion\Tuning\Can\Can Streams\*.trc`
+      (read-only, copy into tests/fixtures/)
+- [ ] P4.4 [M] CANwise (Marathon) parser + sample tests
+- [ ] P4.5 [M] Galileosky 7GIS v1/v2 parser + sample tests
+- [ ] P4.6 [M] Veki + 3-channel trace parsers
+- [ ] P4.7 [M] trace_query: filter by ID/channel/time/text
+- [ ] P4.8 [M] trace_edit: row edit, comments, markers, decoded-to-raw move
+- [x] P4.9 [U] External sample files COLLECTED: user archive
+      `D:\Base\Legion\Tuning\Can\` (7x .trc v3 + .cmt + 3x .dbc + .canx +
+      old CBA 0.7.21 tree). CANwise/Galileosky/Veki samples still missing —
+      fallback: RE the parsers in the old CBA via Ghidra.
+- [ ] P4.10 [M] Decide + implement sidecar support: `.cmt` comment maps
+      (likely trivial ID=label) and `.canx` CANbuseXport (open question —
+      CBA 0.10.40 does not reference it)
+
+## Phase 5 — DBC Decoding
+
+- [ ] P5.1 [M] Spike: cantools vs custom parser on real DBC files
+- [ ] P5.2 [M] DBC registry: load/unload/list, message+signal index
+- [ ] P5.3 [M] Decode service: factor/offset, value tables, multiplexing, Min/Max
+- [ ] P5.4 [M] dbc_signal_view + signal_decode over trace rows
+- [ ] P5.5 [M] CRC templates: Tank 500, Haval F7 (id 0x137), byte 44/45 counters
+- [ ] P5.6 [M] Fixture DBCs covering changelog quirks (float factors, neg factor min/max)
+
+## Phase 6 — Advanced Features
+
+- [x] P6.1 [U] Bomber scripting DECIDED: declarative-first (agent
+      discretion); JS engine (quickjs) only if P6.2 proves insufficient
+- [ ] P6.2 [M] Bomber engine: CAN ID sweep, patterns, mixed channels, CRC
+- [ ] P6.3 [M] Gateway: routing rules + HW/range filters + file persistence
+- [ ] P6.4 [D] Gateway start/stop on device
+- [ ] P6.5 [M] firmware_list: scan .fw/.fw2 tree, parse [Firmware] header
+- [ ] P6.6 [D] firmware_flash via UBT protocol (bootloader + XP1 force-boot)
+- [ ] P6.7 [D] option_activate: key entry + re-read options
+
+## Phase 6S — Stretch (LIN; device has no LIN module)
+
+- [ ] P6S.1 [M] LIN bitrate config + lin_send + LIN RX in capture (protocol-agnostic paths)
+- [ ] P6S.2 [M] LIN bomber via shared engine
+- [ ] P6S.3 [D] Enable only if a LIN module is ever installed + activated
+
+## Phase 7 — MCP Polish & Packaging
+
+- [ ] P7.1 [M] Tool schemas for all tools (pydantic, typed errors)
+- [ ] P7.2 [M] Resources: trace://, dbc://, protocol://spec, device://info
+- [ ] P7.3 [M] Prompts: capture_session, dbc_explore, trace_analysis, bomber_sweep, firmware_upgrade
+- [ ] P7.4 [M] OpenCode registration snippet + live session smoke test
+- [ ] P7.5 [M] README + generated tool reference (English)
+- [ ] P7.6 [M] Coverage gate 80%+, TDD evidence report
+- [ ] P7.7 [D] E2E acceptance: connect->capture->decode->trace save via tools only

@@ -1,0 +1,921 @@
+﻿Language=zh_CN
+LanguageName=简体中文
+
+Humanize=1
+HumanizedCR=\^
+HumanizedCRLF=\+
+HumanizedLF=\#10
+
+[TdlgAbout]
+Caption=关于程序
+stVer.Caption=版本
+stAppInfo.Caption=CAN-FD/CAN/LIN总线分析仪
+btOk.Caption=接受
+stSystemInfo.Caption=系统
+stMonitorInfo.Caption=分辨率
+pnShareware.lRegisterType.Caption=共享软件/试用版
+pnShareware.btnRegister.Caption=已注册
+pnRegistered.lRegisteredTo.Caption=注册到：
+pnRegistered.lExpired.Caption=到期：
+pnRegistered.lKey.Caption=密钥：
+pnRegistered.btUpdate.Caption=更新
+
+[TdlgAppSettings]
+Caption=应用程序设置
+btnOk.Caption=接受
+btnCancel.Caption=取消
+pcOptions.tsTheme.Caption=界面风格
+pcOptions.tsTheme.lTheme.Caption=风格
+pcOptions.tsTheme.cbSyncWithOS.Caption=与操作系统同步
+pcOptions.tsGridFont.Caption=表格字体
+pcOptions.tsGridFont.lFontName.Caption=字体：
+pcOptions.tsGridFont.lFontSize.Caption=大小：
+pcOptions.tsGridFont.lSample.Caption=示例：
+pcOptions.tsReceive.Caption=接收
+pcOptions.tsReceive.lClearAfter.Caption=接收后重置
+pcOptions.tsReceive.lMS.Caption=毫秒
+pcOptions.tsReceive.lMarkColor.Caption=颜色
+pcOptions.tsReceive.cbFrameCounter.Caption=唯一数据消息聚合器
+pcOptions.tsReceive.cbMarkChangedBytes.Caption=标记已更改的字节
+pcOptions.tsReceive.cbColor.Items.Strings=自定义
+pcOptions.tsReceive.cbStreamInWindow.Caption=在单独窗口中打开流记录
+pcOptions.tsTransmit.Caption=传输
+pcOptions.tsTransmit.cbRestoreTransmit.Caption=启动时恢复传输列表
+pcOptions.tsTransmit.cbTransmitInWindow.Caption=在单独窗口中打开传输
+pcOptions.tsStreamTracer.Caption=流和追踪器
+pcOptions.tsStreamTracer.lEndOfLine.Caption=行结束符
+pcOptions.tsStreamTracer.cbUseSecconds.Caption=追踪消息间最多1秒延迟
+pcOptions.tsStreamTracer.GroupBox1.Caption=行复制设置
+pcOptions.tsStreamTracer.GroupBox1.lData.Caption=数据
+pcOptions.tsStreamTracer.GroupBox1.cbColumnNames.Caption=第一行为列名
+pcOptions.tsFilter.Caption=过滤器和网关
+pcOptions.tsFilter.cbFilterInWindow.Caption=在新窗口中打开过滤器和网关
+pcOptions.tsFilter.cbFilterOnTop.Caption=始终在其他窗口上方
+pcOptions.tsFilter.cbFilterAutoEnabled.Caption=激活新过滤器
+pcOptions.tsFilter.cbRestoreFilter.Caption=启动时恢复过滤器
+pcOptions.tsFilter.cbFilterSimpleMode.Caption=简单模式（排除过滤器掩码）
+pcOptions.tsStreamLogging.Caption=流日志设置
+pcOptions.tsStreamLogging.cbStreamSaveMetaInfo.Caption=配置并保存元信息
+pcOptions.tsStreamLogging.cbStreamAddLinFilter.Caption=添加LIN过滤器设置
+pcOptions.tsUpdates.Caption=更新
+pcOptions.tsUpdates.lbPreferred.Caption=首选更新通道
+pcOptions.tsUpdates.cbCheckUpdates.Caption=自动检查更新
+pcOptions.tsUpdates.cbCheckFWUpdates.Caption=自动检查固件更新
+pcOptions.tsUpdates.cbDownloadInstall.Caption=下载并安装更新
+pcOptions.tsUpdates.cbPreferred.Items.Strings=自动\^正式版\^测试版
+
+[TdlgBitRate]
+Caption=速度管理
+lClock.Caption=频率：%d MHz
+lTiming.Caption=时间设置：%s
+lBitRates.Caption=速度
+lCaption.Caption=名称
+lBitRate.Caption=速度
+lSamplePoint.Caption=采样点
+lPrescaler.Caption=分频器
+lBitRateSpeed.Caption=Kbps
+lActualBR.Caption=当前速率
+lActualBRSpeed.Caption=Kbps
+lActualSP.Caption=当前采样点
+lAccuracy.Caption=精度
+btnCancel.Caption=取消
+btnOk.Caption=确定
+bbAdd.Caption=添加
+bbRemove.Caption=删除
+
+[TdlgBitRateLIN]
+Caption=速度管理
+lBitRates.Caption=速度
+lCaption.Caption=名称
+lBitRate.Caption=速度
+lBitRateSpeed.Caption=bps
+btnCancel.Caption=取消
+btnOk.Caption=接受
+bbAdd.Caption=添加
+bbRemove.Caption=删除
+
+[TdlgChannelConfigure]
+pnButtons.btnOk.Caption=接受
+pnButtons.btnCancel.Caption=取消
+
+[TdlgComment]
+Caption=修改%s的注释
+lComment.Caption=注释：
+btnOk.Caption=设置
+btnCancel.Caption=取消
+
+[TdlgDevChanSpeedInfo]
+Caption=连接速率设置
+lFreq.Caption=工作频率: %d MHz
+gbNominal.Caption=名义速率
+gbNominal.lNBitRate.Caption=速率
+gbNominal.lNPrescaler.Caption=分频器
+gbData.Caption=数据速率
+gbData.lDBitRate.Caption=速率
+gbData.lDPrescaler.Caption=分频器
+btnOk.Caption=关闭
+
+[TdlgDeviceConfigure]
+Caption=设备设置
+pcSettings.tsDevice.Caption=设备
+pcSettings.tsDevice.lDeviceType.Caption=设备类型
+pcSettings.tsDevice.lDeviceMode.Caption=设备模式
+pcSettings.tsDevice.lSourceType.Caption=源类型
+pcSettings.tsDevice.cbDeviceType.Text=选择设备类型
+pcSettings.tsDevice.cbDeviceType.Items.Strings=选择设备类型
+pcSettings.tsDevice.cbDeviceMode.Text=选择设备模式
+pcSettings.tsDevice.cbDeviceMode.Items.Strings=选择设备模式
+pcSettings.tsDevice.cbSourceType.Text=选择源类型
+pcSettings.tsDevice.cbSourceType.Items.Strings=选择源类型
+pcSettings.tsDevice.pnBaudrate.lBaudrate.Caption=连接速度
+pcSettings.tsDevice.pnSourceFileName.lSourceFileName.Caption=源
+pcSettings.tsDevice.pnSourceList.lSourceList.Caption=源
+pcSettings.tsDevice.pnSourceList.cbSourceList.Text=选择源
+pcSettings.tsDevice.pnSourceList.cbSourceList.Items.Strings=选择源
+pcSettings.tsDevice.pnSourceText.lSourceText.Caption=源
+btnOk.Caption=确定
+btnCancel.Caption=取消
+
+[TdlgDeviceInfo]
+Caption=设备信息
+btnClose.Caption=关闭
+
+[TdlgFHProperties]
+Caption=重新打开文件设置
+lNumber.Caption=文件数量
+gbItems.Caption=重新打开的文件
+gbItems.pnActions.btnClear.Caption=清除
+gbItems.pnActions.btnDelete.Caption=删除
+gbItems.pnActions.btnDeleteNonExistent.Caption=删除不存在的
+btnCancel.Caption=取消
+btnSave.Caption=保存
+
+[TdlgFramesView]
+tbToolBar.tbComment.Hint=为选定消息设置注释（F4）
+tbToolBar.tbCopy.Hint=复制到TX-List
+
+[TdlgGatewayEdit]
+Caption=网关模式
+lFromChannel.Caption=从频道：
+lToChannel.Caption=到频道：
+rbAccept.Caption=通过所有
+rbReject.Caption=拒绝所有
+cbEnabled.Caption=启用网关
+btnOk.Caption=设置
+btnCancel.Caption=取消
+
+[TdlgHWFilterEdit]
+Caption=设置过滤器
+lMask.Caption=掩码
+lCode.Caption=Id
+stMask.Caption=掩码：0 - 不重要 / 1 - 重要
+edMask.Hint=0 - 不重要 / 1 - 重要
+cbEnabled.Caption=启用过滤器
+btnOk.Caption=设置
+btnCancel.Caption=取消
+cb29bit.Caption=29位过滤器
+
+[TdlgLicense]
+Caption=输入许可证
+lKey.Caption=密钥
+lLicense.Caption=许可证
+lID.Caption=系统ID
+btnRegister.Caption=注册
+btnClose.Caption=关闭
+(!)btnLoad.Caption=Load from file
+
+[TdlgLogSettings]
+Caption=跟踪记录设置
+lLogsList.Caption=跟踪记录列表
+btnOk.Caption=应用
+btnCancel.Caption=取消
+pcLogSettings.tsGeneral.Caption=常规
+pcLogSettings.tsGeneral.lDirName.Caption=跟踪记录保存目录
+pcLogSettings.tsGeneral.cbStartOnConnect.Caption=连接设备后启用记录
+pcLogSettings.tsGeneral.cbRecordTX.Caption=记录TX消息（适用于CAN/FD/XL）
+pcLogSettings.tsGeneral.leFileNameMask.EditLabel.Caption=文件掩码（文件扩展名.trc自动添加）
+pcLogSettings.tsGeneral.cbBinaryLog.Caption=以二进制形式保存跟踪（更快，实验性）
+pcLogSettings.tsMetaInfo.Caption=元信息
+pcLogSettings.tsMetaInfo.lTransportType.Caption=运输类型
+pcLogSettings.tsMetaInfo.lTransportBrand.Caption=品牌
+pcLogSettings.tsMetaInfo.lTransportModel.Caption=型号
+pcLogSettings.tsMetaInfo.lTransportBody.Caption=车身
+pcLogSettings.tsMetaInfo.lTransportYear.Caption=年份
+pcLogSettings.tsFilter.Caption=过滤器
+pcLogSettings.tsFilter.cbDisableHwFilter.Caption=禁用硬件过滤器
+leLogName.EditLabel.Caption=跟踪记录名称
+btnOpen.Caption=打开
+btnSave.Caption=保存
+btnNew.Caption=新建
+bbAddFile.Caption=添加
+bbRemoveFile.Caption=删除
+bbDuplicate.Hint=复制
+pmSave.miSave.Caption=保存
+pmSave.miSaveAs.Caption=另存为...
+
+[TdlgMarker]
+Caption=设置断点/标记
+lbLabel.Caption=标记：
+lbComment.Caption=注释：
+btOk.Caption=设置
+btCancel.Caption=取消
+
+[TdlgMarkerList]
+Caption=断点/标记列表
+btOk.Caption=保存
+btCancel.Caption=取消
+btnGo.Caption=转到标记
+
+[TdlgRangeFilterEdit]
+Caption=范围过滤器
+gbRange.Caption=范围
+gbRange.lFrom.Caption=从
+gbRange.lTo.Caption=到
+gbRange.cbEnabled.Caption=激活过滤器
+gbExclude.Caption=排除
+gbExclude.lExclude.Caption=排除的ID列表
+gbExclude.stInfo.Caption=使用逗号作为分隔符
+btnSet.Caption=设置
+btnCancel.Caption=取消
+
+[TdlgRangeFilterExEdit]
+Caption=过滤器排除
+lMask.Caption=掩码
+lCode.Caption=ID
+stMask.Caption=掩码：0 - 不重要 / 1 - 重要
+edMask.Hint=0 - 不重要 / 1 - 重要
+cbEnabled.Caption=激活例外
+btnOk.Caption=设置
+btnCancel.Caption=取消
+
+[TdlgRarePeriod]
+Caption=稀有数据变化周期
+lbPeriod.Caption=设置稀有数据的最小变化周期
+lMS.Caption=毫秒
+btnSet.Caption=设置
+btnCancel.Caption=取消
+
+[TdlgTracerDelay]
+Caption=自定义延迟
+lCustomDelay.Caption=延迟 (10 - 9999)
+lMS.Caption=毫秒
+btSet.Caption=设置
+
+[TdlgTracerRow]
+Caption=添加行
+gbDBC.Caption=DBC
+gbDBC.lNode.Caption=节点
+gbDBC.lMessage.Caption=消息
+btnSave.Caption=保存
+btnCancel.Caption=取消
+gbData.Caption=原始数据
+gbSignals.Caption=信号
+gbMessage.Caption=消息
+gbMessage.lBusType.Caption=总线类型
+gbFlags.Caption=标志
+gbFlags.pnLIN.cbMaster.Caption=主设备
+gbFlags.pnLIN.cbEnhanced.Caption=增强型CRC
+gbOptions.Caption=选项
+gbOptions.lDelay.Caption=延迟 (毫秒)
+gbOptions.lValue.Caption=值
+gbOptions.lBefore.Caption=之前
+gbOptions.lAfter.Caption=之后
+gbOptions.btnFillData.Caption=填充
+
+[TdlMsgIdEdit]
+Caption=设置消息ID
+lMsgID.Caption=消息ID
+btnOk.Caption=确认
+btnCancel.Caption=取消
+
+[TframeBase64Tasks]
+pnTransmit.pnTask.pnMsg.lData.Caption=数据
+pnTransmit.pnTask.pnMsg.lComment.Caption=备注
+
+[TframeBase8Tasks]
+pnTransmit.pnTask.pnMsg.lData.Caption=数据
+pnTransmit.pnTask.pnMsg.lComment.Caption=备注
+
+[TframeBaseTasks]
+pnTransmit.pnTask.pnChannel.lChannel.Caption=通道
+pnTransmit.pnTask.pnMsgCfg.lPeriod.Caption=周期（毫秒）
+pnTransmit.pnTask.pnMsgCfg.lValue.Caption=值
+pmPopup.miSingle.Caption=单次
+alTasks.acExecShot.Caption=发送
+alTasks.acTaskAdd.Caption=添加
+alTasks.acTaskCopy.Caption=复制
+alTasks.acTaskDelete.Caption=删除
+alTasks.acExecRunPause.Caption=开始/暂停
+alTasks.acTaskClear.Caption=清空列表
+alTasks.acTaskFillData.Caption=填充
+alTasks.acExecRunAll.Caption=运行所有
+alTasks.acExecPauseAll.Caption=停止所有
+alTasks.acCounterReset.Caption=重置计数器
+alTasks.acCounterResetAll.Caption=重置所有计数器
+alTasks.acFileLoad.Caption=加载
+alTasks.acFileSave.Caption=保存
+
+[TframeCANTasks]
+pnTransmit.pnTask.pnTrigger.lTrigger.Caption=触发器
+pnTransmit.pnTask.pnTrigger.lDelay.Caption=延迟
+pnTransmit.pnTask.pnTrigger.lAction.Caption=动作
+pnTransmit.pnTask.pnTrigger.pnTriggerMsg.lTriggerData.Caption=数据
+pnTransmit.pnTask.pnTrigger.pnTriggerChannel.cbTriggerChannel.Items.Strings=任意
+pnTransmit.pnTask.pnTrigger.cbTrigger.Items.Strings=无\^单次\^开始\^停止
+
+[TFrameDeviceChannel]
+lChanAlias.Caption=通道名称
+pnNominalBaudrate.lNominalBaudrate.Caption=额定速率
+pnNominalBaudrate.btnNBRConfigure.Hint=配置速率
+pnListenMode.cbListenMode.Caption=仅监听
+pnLIN_CRC_Type.lLIN_CRC_Type.Caption=CRC类型
+pnLIN_CRC_Type.rbLINClassicCRC.Caption=经典
+pnLIN_CRC_Type.rbLINEnhancedCRC.Caption=增强
+pnAutoOpen.cbAutoOpen.Caption=自动打开
+pnTerminator.cbTerminator.Caption=启用终端120Ohm
+pnPullUp.cbPullUpDataLine.Caption=上拉数据线
+pnChannelMode.lChannelMode.Caption=通道模式
+pnDataBaudrate.lDataBaudrate.Caption=数据速率
+pnDataBaudrate.btnDBRConfigure.Hint=配置速率
+pnFDCANMode.lCANMode.Caption=CAN-FD模式
+pnFDCANMode.cbClassicCAN.Caption=经典CAN
+pnFDCANMode.cbBitRateSwitch.Caption=速率切换
+pnIDLEDelay.lIDLEDelay.Caption=空闲处理延迟
+pnIDLEDelay.cbIDLEDelay.Items.Strings=不使用\^100微秒\^200微秒\^250微秒\^500微秒\^750微秒\^1000微秒\^1500微秒\^2000微秒
+pnTxConfirm.cbTxConfirm.Caption=消息发送确认
+(!)pnFDFrameFormat.lFDFrameFormat.Caption=CAN-FD Frame Format
+
+[TframeLINResponse]
+lData.Caption=数据
+btnProtectId.Caption=受保护的 ID
+cbSlaveResponseEnabled.Caption=允许从设备响应
+btSetResponse.Caption=设置响应
+
+[TframeLINTransmit]
+pnTransmit.pnTask.pnMsgCfg.btnProtectId.Caption=受保护的 ID
+
+[TframeLogChannelFilter]
+lFilterMode.Caption=过滤模式
+lMsgIDLength.Caption=MsgID长度
+lFIlterType.Caption=过滤器类型
+cbFilterMode.Items.Strings=拒绝所有不在过滤器中的消息\^接受所有不在过滤器中的消息
+cbFilterType.Items.Strings=ID/掩码\^范围
+pnIDMask.lMask.Caption=掩码
+pnRange.lIDStart.Caption=起始ID
+pnRange.lIDFinish.Caption=结束ID
+btnAdd.Caption=添加
+btnRemove.Caption=删除
+btnDuplicate.Caption=复制
+
+[TframeReceive]
+pmPopup.miSaveRXList.Caption=保存 RX-list
+pmPopup.miStreamLoad.Caption=加载数据
+pmPopup.miStreamSave.Caption=保存数据
+pmPopup.miStreamToTracer.Caption=在调试器中打开
+pmPopup.miClear.Caption=清除
+pmPopup.miMsgBitMap.Caption=位图
+pmPopup.miMessageSignalsShow.Caption=显示信号
+pmPopup.miComment.Caption=设置评论
+pmPopup.miCopy.Caption=将消息复制到 TX-List
+pmPopup.miToFilter.Caption=将消息 ID 添加到过滤器
+pmPopup.miHexMsgID.Caption=消息 ID 转为 HEX
+pmPopup.miClearProtect.Caption=重置保护位
+pmPopup.miSort.Caption=对接收的消息进行排序
+pmPopup.miGroupByChannel.Caption=按通道分组
+
+[TframeReceiveChannel]
+gbMain.Caption=通道%d
+pmPopup.miSaveRXList.Caption=保存接收列表
+pmPopup.miClear.Caption=清空
+pmPopup.miMsgBitMap.Caption=查看消息位图
+pmPopup.miComment.Caption=添加备注
+pmPopup.miCopy.Caption=复制消息到TX-List
+pmPopup.miToFilter.Caption=添加消息ID到过滤器
+pmPopup.miHexMsgID.Caption=消息ID的十六进制表示
+pmPopup.miClearProtect.Caption=清除保护位
+pmPopup.miSort.Caption=排序接收的消息
+
+[TframeTracerSignalBase]
+lSignal.Caption=信号
+
+[TfrmBruteForceCAN]
+Caption=轰炸机CAN
+cbStop.Caption=接收时停止
+btnInc.Caption=步进+
+btnDec.Caption=步进-
+btnShot.Caption=发送
+btnRun.Caption=开始
+btnScript.Caption=脚本
+gbCRC.Caption=CRC 计算
+gbCRC.lCRCType.Caption=类型
+gbCRC.lInsertTo.Caption=插入 CRC 到
+gbCRC.cbCRC_Data0.Caption=Data 0
+gbCRC.cbCRC_Data1.Caption=字节 1
+gbCRC.cbCRC_Data2.Caption=字节 2
+gbCRC.cbCRC_Data3.Caption=字节 3
+gbCRC.cbCRC_Data4.Caption=字节 4
+gbCRC.cbCRC_Data5.Caption=字节 5
+gbCRC.cbCRC_Data6.Caption=字节 6
+gbCRC.cbCRC_Data7.Caption=字节 7
+gbCRC.gbSignalGroup.lIDValue.Caption=值
+gbCRC.gbSignalGroup.lIDPosition.Caption=位置
+gbCRC.cbSignalGroup.Caption=Signal Group ID
+gbCRC.btnCustomCrcScript.Caption=CRC 计算脚本
+gbCRC.gbCounter.lCounterMask.Caption=掩码
+gbCRC.gbCounter.lCounterPosition.Caption=位置
+gbCRC.cbCounter.Caption=计数器
+gbCRC.btnCalcCRC.Caption=计算
+gbConfiguration.Caption=配置
+gbConfiguration.lChannel.Caption=通道
+gbConfiguration.lFrom.Caption=从 ID
+gbConfiguration.lTo.Caption=到
+gbConfiguration.lMode.Caption=模式
+gbConfiguration.lPeriod.Caption=周期
+gbConfiguration.lPerStep.Caption=每步消息
+gbConfiguration.cbMode.Items.Strings=消息 ID 计数器\^消息 ID 列表\^ID list cycle\^数据计数器\^数据计数器+移位
+gbConfiguration.gbIDList.Caption=ID 列表
+gbMessage.Caption=消息
+gbMessage.lMsgID.Caption=当前 ID
+gbMessage.lValue.Caption=用值填充
+gbMessage.btnFill.Caption=填充
+rbStopAnyMessage.Caption=任意消息
+rbStopMessage.Caption=特定消息
+pmIDList.miFromReceiveMonitor.Caption=从接收监视器中获取 ID
+pmIDList.miIDAdd.Caption=添加 ID
+pmIDList.miIDRemove.Caption=删除 ID
+pmIDList.miLoadIDList.Caption=加载列表
+pmIDList.miSaveList.Caption=保存列表
+pmIDList.miClearList.Caption=清空
+
+[TfrmBruteForceLIN]
+Caption=LIN 暴力破解工具
+lValue.Caption=值
+lPerStep.Caption=每步消息
+lPeriod.Caption=周期
+lData.Caption=数据
+lProtected.Caption=受保护的 ID
+lTo.Caption=遍历到
+lChannel.Caption=通道
+btnFill.Caption=填充
+btnRun.Caption=启动
+cb3DRequest.Caption=发送主设备 0x3D（0x7D）诊断请求后 0x3C
+
+[TfrmDBCManager]
+Caption=DBC 管理器
+alMain.acNew.Hint=创建新的 DBC 文件
+alMain.acOpen.Hint=打开 DBC 文件
+alMain.acSave.Hint=保存更改
+alMain.acClose.Hint=关闭 DBC 文件
+alMain.acUp.Hint=提升优先级
+alMain.acDown.Hint=降低优先级
+alMain.acRefresh.Hint=重新加载DBC文件
+pmAssign.miUnassignAll.Caption=从所有通道解除绑定
+pmAssign.miUnassignAllFromAll.Caption=解除所有DBC文件的绑定
+
+[TfrmDBCSignalViewer]
+Caption=信号查看器
+pnControl.lNode.Caption=节点
+pnControl.lMessage.Caption=消息
+pnControl.lSignal.Caption=信号
+pnControl.btSignalAdd.Caption=添加到查看
+pnControl.btSignalCreate.Caption=创建新信号
+pnControl.btSignalRemove.Caption=删除选中的信号
+pnControl.cbActual.Caption=已接收
+
+[TfrmDetails]
+gbBitMap.Caption=位图
+gbBitMap.pnTitle.lDecByte.Caption=十进制数
+gbComment.Caption=评论
+
+[TfrmESEditor]
+alEditor.acOpen.Caption=打开文件
+alEditor.acOpen.Hint=打开文件
+alEditor.acSave.Caption=保存...
+alEditor.acSave.Hint=保存文件
+alEditor.acAccept.Hint=检查并应用脚本
+alEditor.acSaveAs.Caption=另存为...
+alEditor.acNew.Hint=新脚本
+alEditor.acRemove.Hint=删除脚本
+
+[TfrmFilter]
+Caption=过滤器
+
+[TfrmMain]
+tbMain.tbConnect.Hint=连接/断开连接
+tbMain.tbDeviceChannelOptions.Hint=更改通道选项
+tbMain.tbClear.Hint=重置接收的数据
+tbMain.tbDBCManager.Hint=打开DBC管理器
+tbMain.tbStream.Hint=打开接收数据流窗口（F2）
+tbMain.tbTracer.Hint=打开调试器（F12）
+(!)tbMain.tbTransmit.Hint=Open transmit window
+tbMain.tbTransmit.Caption=数据传输
+tbMain.tbFilter.Hint=CAN过滤器设置
+tbMain.tbLogs.Hint=流日志设置
+pnWorkArea.pcReceive.tsReceive.Caption=接收
+pnWorkArea.pcReceive.tsReceive.gvReceive.Caption=接收
+pnWorkArea.pcReceive.tsSeparateReceive.Caption=分开接收
+pnWorkArea.pnTransmit.pcTransmit.tsCANTasks.Caption=CAN传输
+pnWorkArea.pnTransmit.pcTransmit.tsLINTasks.Caption=LIN传输
+pnWorkArea.pnTransmit.pcTransmit.tsLINBruteForce.Caption=LIN响应
+pnWorkArea.pnTransmit.pcTransmit.tsLINBruteForce.pnLINCustom.gbLINResponse.Caption=LIN响应
+pnWorkArea.pnTransmit.pcTransmit.tsFDTasks.Caption=FD传输
+pnWorkArea.tbActionBar.tbReceiveSwitch.Hint=监视/流切换（F2）
+pnWorkArea.tbActionBar.tbMsgBitMap.Hint=查看所选消息的位图（F3）
+pnWorkArea.tbActionBar.tbMsgDetail.Hint=查看所选消息的数据历史（Ctrl-F3）
+pnWorkArea.tbActionBar.tbCopy.Hint=复制到传输列表
+pnWorkArea.tbActionBar.tbComment.Hint=为所选消息设置注释（F4）
+pnWorkArea.tbActionBar.tbSplitReceive.Hint=按通道查看消息
+pnWorkArea.tbActionBar.tbRarelyData.Hint=跟踪稀有数据
+pnWorkArea.tbActionBar.tbRecord.Hint=开始/停止流录制（F5）
+pnWorkArea.tbActionBar.tbToTracer.Hint=在调试器中打开（Ctrl+F12）
+pnWorkArea.tbActionBar.tbSetLabel.Hint=添加断点/标签（F8 / 自动标签 - F9）
+pnWorkArea.tbActionBar.tbAllLabels.Hint=显示所有标签
+pnWorkArea.tbActionBar.tbLoadStream.Hint=从文件加载流（跟踪）
+pnWorkArea.tbActionBar.tbSaveStream.Hint=将流（跟踪）保存到文件
+mmMain.miFile.Caption=文件
+mmMain.miFile.miSaveReceive.Caption=保存接收的消息列表
+mmMain.miFile.miLoadTransmit.Caption=加载传输数据
+mmMain.miFile.miSaveTransmit.Caption=保存传输数据
+mmMain.miFile.miLoadComments.Caption=加载评论
+mmMain.miFile.miSaveComments.Caption=保存评论
+mmMain.miFile.miQuit.Caption=退出
+mmMain.miConnect.Caption=连接
+mmMain.miStream.Caption=流
+mmMain.miTracer.Caption=调试器
+mmMain.miGateway.Caption=网关
+mmMain.miBruteForce.Caption=暴力破解
+mmMain.miDBC.Caption=DBC
+mmMain.miDBC.miDBCManager.Caption=管理器
+mmMain.miDBC.miDBCSignalViewer.Caption=信号查看器
+mmMain.miSettings.Caption=设置
+mmMain.miSettings.miAppSettings.Caption=应用程序设置
+mmMain.miSettings.miVehicleDB.Caption=汽车数据库
+mmMain.miSettings.miLanguage.Caption=语言
+mmMain.miAboutGroup.miDeviceLoad.Caption=设备加载
+mmMain.miAboutGroup.miDeviceInfo.Caption=设备信息
+mmMain.miAboutGroup.miRegister.Caption=注册...
+mmMain.miAboutGroup.miCheckVersion.Caption=检查更新...
+mmMain.miAboutGroup.miAbout.Caption=关于程序
+pmLogs.miLogSettingsOpen.Caption=加载设置
+pmLogs.miLogSettingsRecent.Caption=最近打开的
+pmRarelyData.miRarelyData.Caption=稀有数据高亮
+pmRarelyData.miRarelyDataTime.Caption=设置稀有数据周期
+pmComment.miCommentsLoad.Caption=打开评论文件
+pmComment.miCommentsLoadRecent.Caption=最近打开的
+pmComment.miCommentsSave.Caption=将评论保存到文件
+pmComment.miCommentsClear.Caption=重置评论文件
+
+[TfrmStream]
+Caption=接收数据流
+tbMain.tbClear.Hint=清空流（Ctrl+N）
+tbMain.tbOpenStream.Hint=从文件加载流（跟踪）
+tbMain.tbSaveStream.Hint=将流（跟踪）保存到文件
+tbMain.tbDBC.Hint=打开DBC管理器
+tbMain.tbComment.Hint=为所选消息设置注释（F4）
+tbMain.tbCopy.Hint=复制到传输列表
+tbMain.tbRecord.Hint=开始/停止流录制（F5）
+tbMain.tbToTracer.Hint=在调试器中打开（Ctrl+F12）
+tbMain.tbSetLabel.Hint=添加断点/标签（F8 / 自动标签 - F9）
+tbMain.tbAllLabels.Hint=显示所有标签
+pmDBC.miDBCManager.Caption=DBC管理器
+pmDBC.miDBCSignalViewer.Caption=信号查看器
+pmComment.miCommentOpen.Caption=打开评论文件
+pmComment.miCommentRecent.Caption=最近打开的
+pmComment.miCommentSave.Caption=将评论保存到文件
+pmComment.miCommentClear.Caption=重置评论文件
+
+[TfrmTracer]
+tbToolBar.tbTraceOpen.Caption=重新打开
+tbToolBar.tbDBC.Hint=打开DBC管理器
+tbToolBar.tbDelay.Hint=发送消息之间的暂停
+tbToolBar.tbTransmit.Hint=发送到CAN总线
+tbToolBar.tbCopy.Hint=复制到TX列表
+pnAddActions.cbStopOnReceiveData.Caption=在接收到数据时停止
+pnAddActions.pnChannel.lOnlyChannel.Caption=仅适用于通道：
+pnAddActions.pnChannel.cbOnlyChannel.Text=通道1
+pnAddActions.pnChannel.cbOnlyChannel.Items.Strings=通道1
+pnAddActions.cbStopOnBreak.Caption=在断点处停止
+pnAddActions.stVisible.Caption=行数：0/0
+sbStatus.Panels.(3).Text=延迟：自动
+pnFilter.pnFilterBtn.btnFilterAll.Caption=全部
+pnFilter.pnFilterBtn.btnFilterNone.Caption=重置
+pmTransmit.miToMonitor.Caption=发送到监视器
+pmDelay.miClockAuto.Caption=默认消息之间的暂停
+pmDelay.miUseSecondsInDelay.Caption=最大延迟1秒
+pmDelay.miClock10.Caption=暂停10毫秒
+pmDelay.miClock20.Caption=暂停20毫秒
+pmDelay.miClock30.Caption=暂停30毫秒
+pmDelay.miClock40.Caption=暂停40毫秒
+pmDelay.miClock50.Caption=暂停50毫秒
+pmDelay.miClockCustom.Caption=自定义暂停
+pmTrace.miTraceStart.Caption=设置开始
+pmTrace.miTraceFinish.Caption=设置结束
+alTrace.acFilterClearAll.Caption=重置所有
+alTrace.acFilterSetAll.Caption=全选
+alTrace.acFilterInverce.Caption=反选
+alTrace.acFilterSelectMessages.Caption=选择消息
+alTrace.acFilterDeselectMessages.Caption=取消选择
+alTrace.acFilter.Caption=消息过滤器
+alTrace.acTraceOpen.Caption=打开
+alTrace.acTraceNew.Caption=新建
+alTrace.acTraceSave.Caption=保存
+alTrace.acTraceSaveAs.Caption=另存为...
+alTrace.acCommentOpen.Caption=打开
+alTrace.acCommentEdit.Caption=编辑
+alTrace.acCommentClear.Caption=清空
+alTrace.acTraceRowAdd.Caption=添加
+alTrace.acTraceRowInsert.Caption=插入
+alTrace.acTraceRowEdit.Caption=编辑
+alTrace.acTraceRowDelete.Caption=删除
+alTrace.acTraceRowsDelete.Caption=删除选定行
+alTrace.acTraceRowsCopy.Caption=复制选定行
+alTrace.acDisableRow.Caption=禁止行
+alTrace.acDisableSelected.Caption=禁止选定
+alTrace.acDisableByID.Caption=按ID禁止
+alTrace.acEnableRow.Caption=允许行
+alTrace.acEnableSelected.Caption=允许选定
+alTrace.acEnableByID.Caption=按ID允许
+alTrace.acStep.Hint=步进
+alTrace.acRun.Hint=启动/停止调试
+alTrace.acLoop.Hint=重复
+alTrace.acCancelSelection.Caption=取消选择
+alTrace.acPlaySelected.Hint=允许选定项运行
+alTrace.acFilterDisableMessages.Caption=禁止消息
+alTrace.acFilterEnableMessages.Caption=允许消息
+alTrace.acDBC.Caption=DBC
+alTrace.acFindMessages.Caption=查找消息
+alTrace.acTimeDefault.Caption=时间戳
+alTrace.acTimeLinear.Caption=线性时间
+alTrace.acTimeLocal.Caption=本地时间
+mmMain.miTraceFile.Caption=跟踪
+mmMain.miTraceFile.miOpenRecent.Caption=最近打开的
+mmMain.miCommen.Caption=注释
+
+[TfrmTransmit]
+Caption=数据传输
+
+[ResourceStrings]
+64704_DBC_Parser_rsDBCErrorFormat=DBC文件格式错误！行：%d
+64705_DBC_Parser_rsDBCErrorToken=令牌顺序错误
+64706_DBC_Parser_rsDBCErrorSignalNotFound=信号 %s 未找到
+64707_DBC_Parser_rsDBCErrorSignalExist=信号 %s 已存在于消息中
+64801_Transport_Serial_rsErrOpeningDetail0=[1] 获取设备指针
+64802_Transport_Serial_rsErrOpeningDetail1=[2] 获取设备设置
+64803_Transport_Serial_rsErrOpeningDetail2=[3] 设置设备参数
+64804_Transport_Serial_rsErrOpeningDetail3=[4] 设置设备事件处理程序
+64805_Transport_Serial_rsErrOpeningDetail4=[5] 初始化参数
+64806_Transport_Serial_rsErrOpeningDetail5=[6] 重置缓冲区
+64807_Transport_Serial_rsErrOpeningDetail6=[7] 设置定时器
+64816_Base_Resource_rsDIFilters=过滤器
+64820_Base_Resource_rsDIGatewayToChannel=到通道 %d，带 %d 个过滤器
+64821_Base_Resource_rsLogSelectDirectory=选择目录
+64832_Base_Resource_rsDISerial=序列号
+64833_Base_Resource_rsDIFirmware=固件
+64834_Base_Resource_rsDIFeatures=功能
+64835_Base_Resource_rsDIChannels=通道
+(!)64836_Base_Resource_rsDIFrequency=%s - %d MHz
+(!)64837_Base_Resource_rsDIUnsupportedFreq=%s - unsupported frequency
+64838_Base_Resource_rsDIFeaturesNo=没有额外功能
+64839_Base_Resource_rsDIFeatureGateway=网关
+64840_Base_Resource_rsCIFeatureCSD=自动检测CAN速度
+64841_Base_Resource_rsCIFeatureALS=ALS仲裁失败监控
+64842_Base_Resource_rsCIFeatureTerminator=120Ω终端
+64843_Base_Resource_rsCIFeaturePullUp=上拉至+12V
+(!)64844_Base_Resource_rsCIFeatureIDLE=LIN IDLE detection timeout
+(!)64845_Base_Resource_rsCIFeatureDSD=CAN-FD data speed detection
+(!)64846_Base_Resource_rsCIFeatureNonISO=CAN-FD non ISO frame format support
+64847_Base_Resource_rsDIFeatureFilters=过滤器
+64848_Base_Resource_rsScriptOverwrite=替换
+64849_Base_Resource_rsScriptSaveModified=脚本已修改。要保存更改吗？
+64850_Base_Resource_rsLicNeverExpires=无限期
+64851_Base_Resource_rsLicExpired=已过期
+64852_Base_Resource_rsLicErrorKeyEnter=请输入许可证密钥
+64853_Base_Resource_rsLicErrorCodeEnter=请输入许可证代码
+64854_Base_Resource_rsLicError=许可证密钥或代码错误
+(!)64855_Base_Resource_rsLicInvalidLicense=Invalid license file!
+64856_Base_Resource_rsLicRestart=需要重启应用程序！
+64857_Base_Resource_rsLicExpirationSoon=许可证"%s"适用于%s（%s）将在%s（%s）到期
+64858_Base_Resource_rsLicExpirationDays=还有%d天
+64859_Base_Resource_rsLicExpirationToday=今天
+(!)64860_Base_Resource_rsLicDeviceConfirm=Connect to the %s device to confirm the application license.
+(!)64861_Base_Resource_rsLicSelectFile=License file
+64862_Base_Resource_rsDIDevice=设备
+(!)64863_Base_Resource_rsDIUnknownDevice=Unknown device
+64864_Base_Resource_rsColorWhite=白色
+64865_Base_Resource_rsDBCAllNodes=所有节点
+64866_Base_Resource_rsDBCAreUsed=无法关闭DBC文件%s，正在被其他地方使用。
+64867_Base_Resource_rsDBCDifferentBusTypes=已添加的DBC文件和新DBC文件之间的BusType属性值不同。
+64868_Base_Resource_rsDBCAssignToChannel=分配给通道%s
+64869_Base_Resource_rsDBCSignalViewer=通道%s的信号查看器
+64870_Base_Resource_rsDBCManagerWarn=请关闭其他使用DBC文件的窗口。
+64871_Base_Resource_rsLicenseError=许可证错误
+64872_Base_Resource_rsLicenseTermsError=软件许可协议条款被违反。
+64873_Base_Resource_rsBruteForceCRCNone=无
+(!)64874_Base_Resource_rsBFAllowIncrement=Allow increment of byte %0:.2d/x%0:.2x
+(!)64875_Base_Resource_rsBFIncrementValue=Increment value of byte %0:.2d/x%0:.2x
+(!)64876_Base_Resource_rsBFValue=Value of byte %0:.2d/x%0:.2x
+64877_Base_Resource_rsFHProperties=设置...
+64878_Base_Resource_rsScriptModified=已修改
+64879_Base_Resource_rsScriptInsert=插入
+64880_Base_Resource_rsNoNewVersion=没有软件更新。
+64881_Base_Resource_rsColorBlack=黑色
+64882_Base_Resource_rsColorMaroon=栗色
+64883_Base_Resource_rsColorGreen=绿色
+64884_Base_Resource_rsColorOlive=橄榄色
+64885_Base_Resource_rsColorNavy=深蓝色
+64886_Base_Resource_rsColorPurple=紫色
+64887_Base_Resource_rsColorTeal=蓝绿色
+64888_Base_Resource_rsColorGray=灰色
+64889_Base_Resource_rsColorSilver=银色
+64890_Base_Resource_rsColorRed=红色
+64891_Base_Resource_rsColorLime=淡绿色
+64892_Base_Resource_rsColorYellow=黄色
+64893_Base_Resource_rsColorBlue=蓝色
+64894_Base_Resource_rsColorFuchsia=紫红色
+64895_Base_Resource_rsColorAqua=水蓝色
+64896_Base_Resource_rsTraceSelectedRows=当前行：%d / 选中：%d
+64897_Base_Resource_rsTraceCaption=调试器
+64898_Base_Resource_rsTraceFile=调试器 - %s
+64899_Base_Resource_rsTraceVisible=行数：%d / %d
+64900_Base_Resource_rsTraceToChannel=传输到通道%s
+64901_Base_Resource_rsTraceDelay=延迟：%s
+64902_Base_Resource_rsTraceDelayAuto=自动
+64903_Base_Resource_rsTraceDelayMS=%d毫秒
+64904_Base_Resource_rsTraceChanUnknown=未知
+64905_Base_Resource_rsTraceRowAdd=添加
+64906_Base_Resource_rsTraceRowInsert=插入
+64907_Base_Resource_rsTraceRowEdit=编辑
+64908_Base_Resource_rsTraceDBCManager=Tracer DBC管理器
+64910_Base_Resource_rsNotificationAppBody=新版本软件可用！\^新版本：%s
+64911_Base_Resource_rsDownloadQuery=%s\^下载吗？
+64912_Base_Resource_rsTriggerAnyChannel=所有
+64913_Base_Resource_rsMFCaptionChan=[%s] %s：消息数据
+64914_Base_Resource_rsMFCaption=%1:s：消息数据
+64915_Base_Resource_rsMDCaptionChan=[%s] %s：消息详情
+64916_Base_Resource_rsMDCaption=%1:s：消息详情
+64917_Base_Resource_rsSplitCaptionChannel=%s通道%d
+64918_Base_Resource_rsSplitCaptionAlias=%s通道%d：%s
+64919_Base_Resource_rsTraceAllSupported=所有支持的格式
+64920_Base_Resource_rsTraceLoading=加载中...
+64921_Base_Resource_rsTraceLoaded=已加载
+64922_Base_Resource_rsTraceIndexing=索引中...
+64923_Base_Resource_rsTraceIndexed=已索引
+64924_Base_Resource_rsTraceScanning=扫描中...
+64925_Base_Resource_rsTraceScanned=已扫描
+64926_Base_Resource_rsTraceNextRow=调试信息：%d
+64927_Base_Resource_rsTraceActiveRow=当前行：%d
+64928_Base_Resource_rsFilterTypeFull=ID/掩码过滤器
+64929_Base_Resource_rsFilterTypeSimple=ID过滤器
+64930_Base_Resource_rsFilterDescrRange=范围 %s-%s
+64931_Base_Resource_rsFilterDescrMask=掩码 %s/%s
+64932_Base_Resource_rsFilterDescrID=消息 %s
+64933_Base_Resource_rsFilterDescrError=过滤器不良
+64934_Base_Resource_rsGateway=网关
+64935_Base_Resource_rsGatewayAll=%s 所有来自 %d 到 %d
+64936_Base_Resource_rsGatewayAllExcept=%s所有%d到%d，排除
+64937_Base_Resource_rsGatewayAccept=接受
+64938_Base_Resource_rsGatewayReject=拒绝
+64939_Base_Resource_rsGatewayFilter=[%d] Id: %s / 掩码: %s
+64940_Base_Resource_rsGatewayFilterSingle=[%d] Id: %s
+64941_Base_Resource_rsGatewayFilterDual=[%d] Id 1: %s / Id 2: %s
+64942_Base_Resource_rsRcvDetailAlwaysOnTop=始终保持窗口在最上面
+64943_Base_Resource_rsRcvDetailNormal=将窗口设为正常
+64944_Base_Resource_rsColumnDeviceState=状态
+64947_Base_Resource_rsColumnDBCFile=文件
+64948_Base_Resource_rsColumnDBCAssignedTo=分配给
+64949_Base_Resource_rsColumnDBCUse=启用
+64950_Base_Resource_rsColumnDBCMessageID=ID
+64951_Base_Resource_rsColumnDBCMessageName=消息
+64952_Base_Resource_rsColumnDBCSignalName=信号
+64953_Base_Resource_rsColumnDBCSignalValue=值
+64954_Base_Resource_rsColumnDBCSignalUnit=单位
+64955_Base_Resource_rsColumnDBCSignalGraph=图表
+64956_Base_Resource_rsRangeFilter=通道%d：从%s到%s
+64957_Base_Resource_rsRangeFilterExclude=排除 Id: %s / 掩码: %s
+64958_Base_Resource_rsRangeFilterExcludeLite=排除 Id: %s
+64959_Base_Resource_rsFilterRange=范围过滤器
+64960_Base_Resource_rsColumnLabel=标签
+64962_Base_Resource_rsColumnFilterChannel=通道
+64963_Base_Resource_rsColumnFilterNumber=编号
+64964_Base_Resource_rsColumnFilterMask=掩码
+64965_Base_Resource_rsColumnFilterId=ID
+64966_Base_Resource_rsColumnFilterPGN=PGN
+64967_Base_Resource_rsColumnFilterName=名称
+64968_Base_Resource_rsColumnFilterCount=数量
+64971_Base_Resource_rsColumnDevice=设备
+64972_Base_Resource_rsColumnDeviceDescr=描述
+64973_Base_Resource_rsColumnDeviceFirmware=固件
+64974_Base_Resource_rsColumnDeviceSource=来源
+64975_Base_Resource_rsColumnDeviceBaudrate=波特率
+64976_Base_Resource_rsColumnMsgID=ID
+64977_Base_Resource_rsColumnMsgPriority=优先级
+64978_Base_Resource_rsColumnMsgPGN=PGN
+64979_Base_Resource_rsColumnMsgName=名称
+64980_Base_Resource_rsColumnMsgNode=节点
+64981_Base_Resource_rsColumnMsgSrc=源
+64982_Base_Resource_rsColumnMsgDst=目标
+64983_Base_Resource_rsColumn_DLC=DLC
+64984_Base_Resource_rsColumnData=数据
+64985_Base_Resource_rsColumnCRC=CRC
+64986_Base_Resource_rsColumnPeriod=周期
+64987_Base_Resource_rsColumnCount=计数器
+64988_Base_Resource_rsColumnFC=FC
+64989_Base_Resource_rsColumn_ASCII=ASCII
+64991_Base_Resource_rsColumnComment=注释
+64992_Base_Resource_rsOptionTerminator=启用120Ω终止
+64993_Base_Resource_rsOptionALSControl=启用 ALS 控制
+64994_Base_Resource_rsOptionTxConfirm=确认消息发送
+64995_Base_Resource_rsOptionPullUp=将 LIN 拉至 +12V
+64996_Base_Resource_rsOptionEnhancedCRC=增强型 CRC
+64997_Base_Resource_rsTransmitExecRun=启动
+64998_Base_Resource_rsTransmitExecPause=暂停
+64999_Base_Resource_rsTransmitExecRunPause=启动/暂停
+65000_Base_Resource_rsTransmitCustomCRC=自定义 CRC
+65003_Base_Resource_rsColumnTimeStamp=时间戳
+65004_Base_Resource_rsColumnFlags=标志
+65006_Base_Resource_rsColumnChannel=通道
+65007_Base_Resource_rsColumnRxTx=接收/发送
+65015_Base_Resource_rsTimingTypeNominal=名义
+65016_Base_Resource_rsTimingTypeData=数据
+65017_Base_Resource_rsTimingAutoDetect=自动检测速率
+65018_Base_Resource_rsTimingProbe=尝试: %s
+65019_Base_Resource_rsTimingResult=结果: %s
+65020_Base_Resource_rsTimingFailed=失败
+65021_Base_Resource_rsTimingDetecting=正在检测...
+65022_Base_Resource_rsTimingSpeedInfo=连接信息
+65023_Base_Resource_rsSourceSerialPort=串口
+65024_Base_Resource_rsDevStateChanClosing=正在关闭
+65025_Base_Resource_rsDevStateChanOpening=正在打开
+65026_Base_Resource_rsDevStateChanOpened=已打开
+65027_Base_Resource_rsDevStateChanFailure=故障
+65028_Base_Resource_rsDevStateClosing=正在断开
+65029_Base_Resource_rsDevStateError=错误
+65030_Base_Resource_rsSBStreamRecording=录制
+65031_Base_Resource_rsBruteForceRun=启动
+65032_Base_Resource_rsBruteForceStop=停止
+65033_Base_Resource_rsChannelNum=通道 %d%s
+65034_Base_Resource_rsChannelModeNormal=正常
+65035_Base_Resource_rsChannelModeSilent=只监听
+65036_Base_Resource_rsChannelModeLoopback=自环
+65037_Base_Resource_rsSameAsChannel1=与通道1相同
+65040_Base_Resource_rsErrCfgDevType=未选择设备类型。
+65041_Base_Resource_rsErrCfgSetDeviceMode=必须选择设备工作模式。
+65042_Base_Resource_rsErrCfgSetSourceType=必须选择设备数据源类型。
+65043_Base_Resource_rsErrCfgSetSourceText=必须为数据源指定字符串。
+65044_Base_Resource_rsErrCfgSetSourceList=必须为设备选择数据源。
+65045_Base_Resource_rsErrConnectionTimeout=设备响应超时。等待命令 %s 的响应超过 %d 毫秒。
+65046_Base_Resource_rsErrProto=接收到未知数据:\^%s
+65047_Base_Resource_rsErrOpenChannel=无法打开通道 %d...
+(!)65048_Base_Resource_rsErrWMIProblem=A problem has been detected!\^Some features may not work correctly.
+(!)65049_Base_Resource_rsWMI=Windows Management Instrumentation
+65050_Base_Resource_rsRcvFramesRows=行数: %d
+65051_Base_Resource_rsCfgRestartRequired=(需要重启应用)
+65052_Base_Resource_rsDevStateClosed=未连接
+65053_Base_Resource_rsDevStateOpening=连接中...
+65054_Base_Resource_rsDevStateOpened=已连接
+65055_Base_Resource_rsDevStateChanClosed=已关闭
+65056_Base_Resource_rsWarnCantAddFilter=无法添加过滤器。
+65057_Base_Resource_rsWarnFileNotExists=文件 %s 不存在!
+65058_Base_Resource_rsErrCantReplaceFile=无法替换文件。
+65059_Base_Resource_rsErrCantSaveFile=无法保存文件。
+65060_Base_Resource_rsErrDevType=设备类型不正确。
+65061_Base_Resource_rsErrDevSerial=设备序列号不正确。
+65062_Base_Resource_rsErrDevUpgradeFirmware=设备需要升级固件!
+65063_Base_Resource_rsErrApplicationUpdate=需要更新应用!
+65064_Base_Resource_rsErrBootLoader=设备处于引导加载模式...
+65065_Base_Resource_rsErrUnknown=未知错误。
+65066_Base_Resource_rsErrOpening=无法打开端口 %s:\^%s
+65067_Base_Resource_rsErrOpeningDetails=无法打开端口 %s:\^%s\^详细信息: %s。
+65068_Base_Resource_rsErrInvalidFileFormat=文件格式不正确!
+65069_Base_Resource_rsErrInvalidFileFmtLine=第 %d 行文件格式不正确!
+65070_Base_Resource_rsErrUnsupportedFormat=不支持的文件格式扩展!
+65071_Base_Resource_rsErrUnsupportedFmtLine=第 %d 行不支持的文件格式扩展!
+65072_Base_Resource_rsMenuStream=数据流
+65073_Base_Resource_rsMenuMonitor=监视
+65074_Base_Resource_rsStreamSaved=数据流已保存!
+65075_Base_Resource_rsReceiveMonitor=接收 [ 监视 ]
+65076_Base_Resource_rsReceiveStream=接收 [ 数据流 ]
+65077_Base_Resource_rsMsgTitleError=错误
+65078_Base_Resource_rsMsgTitleConfirm=确认
+65079_Base_Resource_rsMsgTitleInfo=信息
+65080_Base_Resource_rsMsgTitleWarn=警告
+(!)65081_Base_Resource_rsMsgDontShow=Don't show this again
+65082_Base_Resource_rsConfirmFileReplace=文件已存在。是否替换?
+65083_Base_Resource_rsConfirmAppendComments=是否将注释添加到已有列表?
+65084_Base_Resource_rsConfirmClearTasks=是否重置所有数据传输任务?
+65085_Base_Resource_rsConfirmRestartApp=是否重启应用?
+65086_Base_Resource_rsInfoRestartApp=需要重启应用。
+65087_Base_Resource_rsInfoCopyID=将系统ID复制到剪贴板
+65091_Base_Resource_rsEndOfSupport=对 Windows XP、Vista 和 Server 2003 的支持即将结束。
+65092_Base_Resource_rsAppUpdateRequered=此应用已过时。请更新到最新版本。
+65093_Base_Resource_rsLicenseRequired=要继续使用程序，请连接您的 CAN-Hacker 设备或购买应用使用许可证。
+65094_Base_Resource_rsDeviceLocked=您正在使用非原装 CAN-Hacker 设备。由于许可限制，无法使用该设备。如果希望使用您的设备，请购买许可证。
+65095_Base_Resource_rsSystemLocked=您的系统因违反许可协议而被锁定。
+(!)65096_Base_Resource_rsLicenseLocked=Your license is locked due to a violation of the license agreement. Contact with support.
+(!)65097_Base_Resource_rsLicenseLockedMsg=Your license has been blocked for the following reason:
+(!)65098_Base_Resource_rsConnectionRequired=To continue normal use of the program, you need access to the Internet to check the device license.\^\^To do this, provide your computer with access to the Internet and connect to your device for 5-10 minutes.
+(!)65099_Base_Resource_rsConnectionUpdated=Thank you for connecting to the Internet. We have updated important information about your device.
+(!)65100_Base_Resource_rsApplicationClosed=The application will be closed.
+(!)65101_Base_Resource_rsDebuggerDetected=An application was detected running under debugger.
+65102_Base_Resource_rsMenuConnect=连接
+65103_Base_Resource_rsMenuDisconnect=断开

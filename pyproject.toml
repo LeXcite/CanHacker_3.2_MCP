@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "canhacker"
+version = "0.1.0"
+description = "MCP server replacing CarBUSAnalyzer for the CAN-Hacker 3.2 device"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pyserial>=3.5",
+    "pydantic>=2.0",
+    "cantools>=39",
+]
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.0"]
+dev = ["pytest>=8", "pytest-cov>=5"]
+
+[tool.setuptools.packages.find]
+include = ["canhacker*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
