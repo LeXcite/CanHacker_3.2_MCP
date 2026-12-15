@@ -21,9 +21,11 @@ usually empty (trailing TAB kept for byte-stable round-trips).
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Union
+from typing import Iterable, Union
 
 from pydantic import BaseModel, ConfigDict
+
+from .models import CanFrame
 
 # Flag bits (AGENTS.md, trace format page).
 _FLAG_29BIT = 0x0001
@@ -143,9 +145,11 @@ def _parse_row(line: str) -> TraceRow:
     ascii_field = fields[7]
     comment = fields[8] if len(fields) > 8 else ""
 
+    flags = int(flags_s, 16)
     dlc = int(dlc_s, 16)
     data = bytes.fromhex("".join(data_s.split()))
-    if len(data) != dlc:
+    # RTR rows carry no payload: their dlc may exceed len(data).
+    if len(data) != dlc and not (flags & _FLAG_RTR):
         raise ValueError(
             f"trace row: dlc {dlc} but {len(data)} data bytes: {line!r}")
 
@@ -229,3 +233,112 @@ def read_comments(path: Union[str, Path]) -> dict[int, str]:
         hex_id, label = line.split("=", 1)
         comments[int(hex_id, 16)] = label
     return comments
+
+
+# ---------------------------------------------------------------- queries
+
+def filter_rows(
+    rows: Iterable[TraceRow],
+    *,
+    ids: Iterable[int] | None = None,
+    channels: Iterable[int] | None = None,
+    start_s: float | None = None,
+    end_s: float | None = None,
+    text: str | None = None,
+    limit: int | None = None,
+) -> tuple[TraceRow, ...]:
+    """Filter trace rows (P4.7); all active criteria must match.
+
+    ``text`` is a case-insensitive substring search over the comment
+    and ASCII fields. ``limit`` caps the result after filtering.
+    """
+    id_set = frozenset(ids) if ids is not None else None
+    channel_set = frozenset(channels) if channels is not None else None
+    needle = text.lower() if text else None
+
+    result: list[TraceRow] = []
+    for row in rows:
+        if id_set is not None and row.frame_id not in id_set:
+            continue
+        if channel_set is not None and row.channel not in channel_set:
+            continue
+        if start_s is not None and row.timestamp_s < start_s:
+            continue
+        if end_s is not None and row.timestamp_s > end_s:
+            continue
+        if needle is not None:
+            haystack = (row.comment + " " + row.ascii_field).lower()
+            if needle not in haystack:
+                continue
+        result.append(row)
+        if limit is not None and len(result) >= limit:
+            break
+    return tuple(result)
+
+
+# ----------------------------------------------------------- frame -> trace
+
+def _frame_timestamp_raw(frame: CanFrame) -> str:
+    """``timestamp_ms`` -> the golden ``sec,frac6`` field format."""
+    ms = frame.timestamp_ms or 0
+    return f"{ms // 1000},{ms % 1000:03d}000"
+
+
+def _frame_ascii(data: bytes) -> str:
+    """Printable-ASCII view padded to 8 characters (golden rule:
+    bytes outside 0x20..0x7E become spaces)."""
+    return "".join(chr(byte) if 0x20 <= byte <= 0x7E else " "
+                   for byte in data).ljust(8)
+
+
+def _format_start_time(time_ms: int) -> str:
+    hours, rest = divmod(time_ms, 3_600_000)
+    minutes, rest = divmod(rest, 60_000)
+    seconds, millis = divmod(rest, 1000)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}.{millis:03d}"
+
+
+def frames_to_trace(
+    frames: Iterable[CanFrame],
+    *,
+    device_lines: Iterable[str] = (),
+) -> Trace:
+    """Build a TEXT v3 Trace from captured frames (capture -> trace).
+
+    ``header.time_ms`` is the largest frame timestamp; ``start_time``
+    is that duration formatted ``hh:mm:ss.mmm`` (the convention seen
+    in the golden recordings). Rows keep the CarBUSAnalyzer field
+    layout so ``write_trace`` round-trips byte-stably.
+    """
+    frames = tuple(frames)
+    rows = tuple(
+        TraceRow(
+            timestamp_raw=_frame_timestamp_raw(frame),
+            timestamp_s=(frame.timestamp_ms or 0) / 1000.0,
+            channel=frame.channel,
+            flags=(0x0004
+                   | (0x0001 if frame.extended_id else 0)
+                   | (0x0008 if frame.rtr else 0)
+                   | (0x0020 if frame.brs else 0)),
+            frame_id=frame.frame_id,
+            dlc=frame.dlc if frame.rtr else len(frame.data),
+            data=frame.data,
+            crc=0,
+            ascii_field=_frame_ascii(frame.data),
+            comment="",
+        )
+        for frame in frames
+    )
+    time_ms = max((frame.timestamp_ms or 0) for frame in frames) \
+        if frames else 0
+    header = TraceHeader(
+        format="TEXT",
+        version=3,
+        bit_width=64 if any(frame.fd for frame in frames) else 32,
+        extra_field=0,
+        row_count=len(rows),
+        time_ms=time_ms,
+        start_time=_format_start_time(time_ms),
+        device_lines=tuple(device_lines),
+    )
+    return Trace(header=header, rows=rows)
