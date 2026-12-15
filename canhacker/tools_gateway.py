@@ -96,10 +96,26 @@ def register_gateway_tools(server: MCPServer,
     @server.tool()
     @guard
     def gateway_load(path: str) -> dict:
-        """Load a gateway config from JSON (replaces current)."""
+        """Load a gateway config from JSON (replaces current).
+
+        When a session is connected the loaded config is reprogrammed
+        on the device right away (stale filter slots disabled), so
+        host state and device state never diverge (MED-4).
+        """
+        previous = state.gateway
         state.gateway = GatewayConfig.from_json(
             Path(path).read_text(encoding="utf-8"))
-        return {"loaded": path,
+        programmed = 0
+        if state.session is not None:
+            commands: list[bytes] = []
+            for channel in (1, 2):
+                old = previous.get(channel)
+                new = state.gateway.get(channel)
+                commands += gateway_commands(
+                    new, clear_slots=len(old.filters))
+            state.session.fire_commands(commands)
+            programmed = len(commands)
+        return {"loaded": path, "device_commands": programmed,
                 "gateway": {str(channel):
                             state.gateway.get(channel).to_dict()
                             for channel in (1, 2)}}

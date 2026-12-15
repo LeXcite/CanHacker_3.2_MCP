@@ -57,6 +57,26 @@ def sweep_range(start: int, end: int, *, direction: str = "up",
     raise ValueError(f"direction must be up/down, got {direction}")
 
 
+def sweep_count(start: int, end: int, *, direction: str = "up",
+                step: int = 1) -> int:
+    """Number of IDs ``sweep_range`` would produce -- O(1), no list.
+
+    A full 29-bit sweep is 33.5M ids; materializing that list twice
+    (BomberRun total + run_bomber) cost ~1.2 GB (MED-6).
+    """
+    if step < 1:
+        raise ValueError(f"step must be >= 1, got {step}")
+    if direction == "up":
+        if end < start:
+            raise ValueError("id_end < id_start for direction=up")
+        return (end - start) // step + 1
+    if direction == "down":
+        if end > start:
+            raise ValueError("id_end > id_start for direction=down")
+        return (start - end) // step + 1
+    raise ValueError(f"direction must be up/down, got {direction}")
+
+
 @dataclass(frozen=True)
 class BomberConfig:
     """Declarative sweep definition (validated at construction)."""
@@ -174,8 +194,10 @@ def run_bomber(session, config: BomberConfig, *,
     hundreds of frames; the default 0.15s grace is too slow).
     ``stop_event`` allows an early stop between IDs.
     """
-    ids = sweep_range(config.id_start, config.id_end,
-                      direction=config.direction, step=config.step)
+    ids = (range(config.id_start, config.id_end + 1, config.step)
+           if config.direction == "up" else
+           range(config.id_start, config.id_end - 1, -config.step))
+    total = len(ids)          # O(1) for a range object (MED-6)
     payload = _payload(config)
     started = time.monotonic()
     found: list[int] = []
@@ -196,6 +218,6 @@ def run_bomber(session, config: BomberConfig, *,
             found.append(frame_id)
         swept += 1
         if progress is not None:
-            progress(swept, len(ids))
+            progress(swept, total)
     return BomberReport(swept=swept, found_ids=found,
                         duration_s=time.monotonic() - started)

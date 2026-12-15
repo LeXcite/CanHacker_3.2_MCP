@@ -40,21 +40,27 @@ def register_filters_tools(server: MCPServer,
         (slots 0-13 / 14-27; programmed on the device with F/f when a
         session is connected). ``ranges`` / ``exclude_ranges``:
         host-side ``[[low, high], ...]`` applied during capture.
-        ``clear=True`` resets the channel to accept everything.
+
+        An OMITTED key keeps the previous value (MED-3 -- no silent
+        wipe); an explicit empty list resets that part. ``clear=True``
+        resets the whole channel to accept everything.
         """
         previous = state.filters.get(channel)
         if clear:
             channel_filter = ChannelFilter()
         else:
             channel_filter = ChannelFilter(
-                hw=tuple(HwFilter(int(item["id"]),
-                                  int(item.get("mask", 0)))
-                         for item in (hw or ())),
-                ranges=tuple(RangeFilter(int(row[0]), int(row[1]))
-                             for row in (ranges or ())),
-                ranges_exclude=tuple(
-                    RangeFilter(int(row[0]), int(row[1]), True)
-                    for row in (exclude_ranges or ())),
+                hw=(tuple(HwFilter(int(item["id"]), int(item.get("mask", 0)))
+                          for item in hw)
+                    if hw is not None else previous.hw),
+                ranges=(tuple(RangeFilter(int(row[0]), int(row[1]))
+                              for row in ranges)
+                        if ranges is not None else previous.ranges),
+                ranges_exclude=(
+                    tuple(RangeFilter(int(row[0]), int(row[1]), True)
+                          for row in exclude_ranges)
+                    if exclude_ranges is not None
+                    else previous.ranges_exclude),
             )
         state.filters.set(channel, channel_filter)
 
@@ -98,10 +104,30 @@ def register_filters_tools(server: MCPServer,
     @server.tool()
     @guard
     def filter_load(path: str) -> dict:
-        """Load a filter set from a JSON file (replaces current)."""
+        """Load a filter set from a JSON file (replaces current).
+
+        When a session is connected the hw filters are reprogrammed
+        on the device right away (stale slots disabled), so host state
+        and device state never diverge (MED-4).
+        """
+        previous = state.filters
         state.filters = FilterSet.from_json(
             Path(path).read_text(encoding="utf-8"))
-        return {"loaded": path,
+        programmed = 0
+        if state.session is not None:
+            commands: list[bytes] = []
+            for channel in (1, 2):
+                old = previous.get(channel)
+                new = state.filters.get(channel)
+                commands += device_filter_commands(channel, new.hw)
+                for slot in range(len(new.hw), len(old.hw)):
+                    commands.append(
+                        protocol.cmd_filter_off(_base_slot(channel)
+                                                + slot))
+            if commands:
+                state.session.fire_commands(commands)
+                programmed = len(commands)
+        return {"loaded": path, "device_commands": programmed,
                 "filters": {str(channel):
                             state.filters.get(channel).to_dict()
                             for channel in (1, 2)}}

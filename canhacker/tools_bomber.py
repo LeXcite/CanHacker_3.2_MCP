@@ -4,15 +4,23 @@ from __future__ import annotations
 import threading
 from typing import TYPE_CHECKING
 
-from .bomber import BomberConfig, BomberReport, run_bomber, sweep_range
+from .bomber import (
+    BomberConfig,
+    BomberReport,
+    run_bomber,
+    sweep_count,
+)
 from .harness import ServerState, guard
 
 if TYPE_CHECKING:
     from mcp.server.mcpserver import MCPServer
 
-#: Fire grace per frame inside a sweep (the session default of 0.15s
-#: would make a 2000-ID sweep take five minutes on a silent bus).
-_SWEEP_SEND_TIMEOUT = 0.02
+#: Fire grace per frame inside a sweep: 0 = send WITHOUT draining
+#: (write-only; the _READ_CHUNK floor made every drained command cost
+#: ~55 ms on the live COM8 -- MED-7). The per-ID ``receive(window)``
+#: inside run_bomber still consumes any stray ack lines, so nothing
+#: desynchronizes.
+_SWEEP_SEND_TIMEOUT = 0.0
 
 
 def _build_config(channel: int, id_start: int, id_end: int,
@@ -32,9 +40,10 @@ class BomberRun:
     def __init__(self, session, config: BomberConfig) -> None:
         self._session = session
         self.config = config
-        self.total = len(sweep_range(
+        # arithmetic count: a full 29-bit sweep is 33.5M ids (MED-6)
+        self.total = sweep_count(
             config.id_start, config.id_end,
-            direction=config.direction, step=config.step))
+            direction=config.direction, step=config.step)
         self.done = 0
         self.report: BomberReport | None = None
         self.error: str | None = None

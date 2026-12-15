@@ -82,6 +82,7 @@ def test_connect_returns_identity():
     assert envelope == {
         "ok": True,
         "port": "COM8",
+        "applied_commands": 0,
         "identity": {
             "firmware_version": "VB_2020_11_10r",
             "serial_number": "0000000000000E89",
@@ -394,8 +395,47 @@ def test_filter_configure_programs_device():
                     hw=[{"id": 0x123, "mask": 0x7FF}])
     assert envelope["ok"] is True
     assert envelope["device_commands"] == 2
-    assert b"F00000000123\r" in transport.writes
-    assert b"f000000007FF\r" in transport.writes
+    burst = b"".join(transport.writes)      # MED-7: one batched write
+    assert b"F00000000123\r" in burst
+    assert b"f000000007FF\r" in burst
+
+
+def test_filter_configure_omitted_keys_preserve_previous():
+    """MED-3: an omitted key keeps the previous value (no silent wipe).
+
+    Only an explicit empty list (or ``clear=True``) resets a part.
+    """
+    state = mock_state()
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "filter_configure", channel=1,
+         hw=[{"id": 0x100, "mask": 0x700}], ranges=[[0x100, 0x200]])
+    call(server, "filter_configure", channel=1, ranges=[[0x300, 0x400]])
+    channel = call(server, "filters_status")["filters"]["1"]
+    assert channel["hw"] == [{"id": 0x100, "mask": 0x700}]  # preserved
+    assert channel["ranges"] == [[0x300, 0x400, False]]     # replaced
+    call(server, "filter_configure", channel=1, hw=[])      # explicit
+    channel = call(server, "filters_status")["filters"]["1"]
+    assert channel["hw"] == []
+
+
+def test_filter_load_reprograms_connected_device(tmp_path):
+    """MED-4: filter_load must not leave host/device state diverged."""
+    transport = MockTransport(handler=identity_handler())
+    state = ServerState(
+        session_factory=lambda port: DeviceSession(transport))
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "filter_configure", channel=1,
+         hw=[{"id": 0x123, "mask": 0x7FF}])
+    path = str(tmp_path / "filters.json")
+    call(server, "filter_save", path=path)
+    transport.writes.clear()
+    loaded = call(server, "filter_load", path=path)
+    assert loaded["ok"] is True
+    assert loaded["device_commands"] == 2
+    burst = b"".join(transport.writes)
+    assert b"F00000000123\r" in burst
 
 
 # ------------------------------------------------------ selftest (P3.7)
@@ -513,6 +553,42 @@ def test_device_disconnect_stops_background_runs():
                       "tasks": [], "error": None}
 
 
+def test_device_connect_applies_saved_gateway_and_filters():
+    """MED-4: config saved BEFORE connect must reach the device."""
+    transport = MockTransport(handler=identity_handler())
+    state = ServerState(
+        session_factory=lambda port: DeviceSession(transport))
+    server = build_server(state)
+    call(server, "gateway_configure", channel=1, enabled=True, rule=0,
+         filters=[{"id": 0x100}])
+    call(server, "filter_configure", channel=2,
+         hw=[{"id": 0x200, "mask": 0x700}])
+    transport.writes.clear()
+    connected = call(server, "device_connect", port="COM8")
+    assert connected["ok"] is True
+    assert connected["applied_commands"] > 0
+    burst = b"".join(transport.writes)
+    assert b"G110\r" in burst            # ch1 gateway on, rule 0
+    assert b"gF10000000100\r" in burst   # ch1 slot-0 filter id
+    assert b"F0E000000200\r" in burst    # ch2 hw filter slot 14 (0x0E)
+
+
+def test_fire_commands_batches_into_one_write():
+    """MED-7: a command burst is ONE write + one drain window."""
+    transport = MockTransport(handler=identity_handler())
+    state = ServerState(
+        session_factory=lambda port: DeviceSession(transport))
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    transport.writes.clear()
+    call(server, "gateway_configure", channel=1, enabled=True,
+         filters=[{"id": 0x100}, {"id": 0x101}, {"id": 0x102}])
+    assert len(transport.writes) == 1        # was 13 (1 + 3*4)
+    burst = transport.writes[0]
+    assert b"G11\r" in burst
+    assert b"gS1020\r" in burst
+
+
 # ------------------------------------------------------------ bomber
 
 
@@ -610,11 +686,12 @@ def test_gateway_configure_programs_device():
                     filters=[{"id": 0x123, "mask": 0x7FF}])
     assert envelope["ok"] is True
     assert envelope["device_commands"] == 5
-    assert b"G111\r" in transport.writes
-    assert b"gR100\r" in transport.writes       # disable before config
-    assert b"gF10000000123\r" in transport.writes
-    assert b"gf100000007FF\r" in transport.writes
-    assert b"gS1000\r" in transport.writes
+    burst = b"".join(transport.writes)      # MED-7: one batched write
+    assert b"G111\r" in burst
+    assert b"gR100\r" in burst               # disable before config
+    assert b"gF10000000123\r" in burst
+    assert b"gf100000007FF\r" in burst
+    assert b"gS1000\r" in burst
 
 
 def test_gateway_control_toggles_without_touching_filters():
@@ -651,6 +728,26 @@ def test_gateway_json_roundtrip_via_tools(tmp_path):
         [{"id": 256, "mask": 2047}]
 
 
+def test_gateway_load_reprograms_connected_device(tmp_path):
+    """MED-4: gateway_load must reprogram a connected device."""
+    transport = MockTransport(handler=identity_handler())
+    state = ServerState(
+        session_factory=lambda port: DeviceSession(transport))
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "gateway_configure", channel=1, enabled=True,
+         filters=[{"id": 0x100}])
+    path = str(tmp_path / "gw.json")
+    call(server, "gateway_save", path=path)
+    transport.writes.clear()
+    loaded = call(server, "gateway_load", path=path)
+    assert loaded["ok"] is True
+    assert loaded["device_commands"] > 0
+    burst = b"".join(transport.writes)
+    assert b"G111\r" not in burst           # rule=None -> G11, not G111
+    assert b"gS1000\r" in burst             # filter re-enabled on device
+
+
 def test_gateway_configure_without_session_still_saves():
     state = mock_state()  # no connect yet
     server = build_server(state)
@@ -674,9 +771,10 @@ def test_gateway_configure_shrinks_disables_trailing_slots():
     transport.writes.clear()
     call(server, "gateway_configure", channel=1, enabled=True,
          filters=[{"id": 0x100}, {"id": 0x101}])
-    assert b"gR102\r" in transport.writes
-    assert b"gR103\r" in transport.writes
-    assert b"gR104\r" in transport.writes
+    burst = b"".join(transport.writes)     # MED-7: one batched write
+    assert b"gR102\r" in burst
+    assert b"gR103\r" in burst
+    assert b"gR104\r" in burst
 
 
 def test_gateway_filter_without_id_returns_envelope():

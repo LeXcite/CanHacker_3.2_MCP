@@ -166,3 +166,49 @@ def test_bomber_run_marks_finished_on_error():
     assert status["error"] is not None
     assert "COM8 died" in status["error"]
     assert status["found_ids"] == []
+
+
+def test_sweep_count_matches_sweep_range():
+    """MED-6: O(1) arithmetic count must mirror sweep_range exactly."""
+    from canhacker.bomber import sweep_count
+    cases = ((0x100, 0x103, {}),
+             (0x103, 0x100, {"direction": "down"}),
+             (0, 10, {"step": 5}),
+             (0, 0x1FF_FFFF, {}),
+             (5, 5, {}),
+             (0x100, 0x100, {"direction": "down"}))
+    for start, end, kwargs in cases:
+        assert sweep_count(start, end, **kwargs) == \
+            len(sweep_range(start, end, **kwargs))
+    with pytest.raises(ValueError):
+        sweep_count(0x103, 0x100)          # up needs end >= start
+    with pytest.raises(ValueError):
+        sweep_count(0, 10, step=0)
+
+
+def test_bomber_run_total_does_not_materialize(monkeypatch):
+    """MED-6: BomberRun.total over the full 29-bit space is arithmetic.
+
+    The old code built a 33.5M-id list just to call len() on it.
+    """
+    from canhacker import tools_bomber
+    monkeypatch.setattr(tools_bomber, "sweep_range",
+                        lambda *a, **k: pytest.fail("materialized"),
+                        raising=False)
+    config = BomberConfig(channel=1, id_start=0, id_end=0x1FF_FFFF,
+                          extended=True)
+    run = tools_bomber.BomberRun(FakeSession(echo_ids=set()), config)
+    assert run.total == 0x200_0000
+
+
+def test_run_bomber_does_not_materialize_ids(monkeypatch):
+    """MED-6: the sweep iterates a range, never a full id list."""
+    import canhacker.bomber as bomber_module
+    monkeypatch.setattr(bomber_module, "sweep_range",
+                        lambda *a, **k: pytest.fail("materialized"))
+    config = BomberConfig(channel=1, id_start=0x100, id_end=0x102,
+                          window_s=0.0)
+    session = FakeSession(echo_ids={0x101})
+    report = bomber_module.run_bomber(session, config)
+    assert report.swept == 3
+    assert report.found_ids == [0x101]

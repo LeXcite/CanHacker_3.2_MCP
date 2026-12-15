@@ -41,6 +41,7 @@ from .transport import Transport, TransportError
 _POLL = 0.005        # poll interval while waiting for response lines
 _IDLE_FLUSH = 0.08   # quiet period: unterminated burst = complete line
 _READ_CHUNK = 0.05   # per-read deadline handed to the transport
+_MIN_READ = 0.002    # final opportunistic poll at the deadline (MED-7)
 _FIRE_GRACE = 0.15   # drain window for fire-and-forget commands
 
 
@@ -293,14 +294,32 @@ class DeviceSession:
                       timeout: float = 0.02) -> None:
         """Send fire-and-forget commands (filter/gateway programming).
 
-        Short grace per command: the firmware answers neither F/f/FR
-        nor G/gF (probes 19-20), so the drain window only catches RX
-        noise and stray spec-compliant acks.
+        The whole batch goes out as ONE write followed by a single
+        short grace drain: CRLF-terminated commands concatenate into a
+        valid serial stream, and per-command draining cost a _READ_CHUNK
+        (~55 ms) each on the live COM8 -- a 16-filter gateway config
+        held the session lock for seconds that way (MED-7). RX frames
+        seen during the drain queue for receive(); any other line (ack
+        or unknown text) is consumed so spec-compliant firmware that
+        DOES answer stays in sync; silence means success.
         """
         with self._lock:
             self._require_identified()
-            for command in commands:
-                self._fire(command, timeout=timeout)
+            batch = b"".join(commands)
+            if not batch:
+                return
+            self._transport.write(batch)
+            deadline = time.monotonic() + timeout
+            while True:
+                line = self._next_line(deadline)
+                if line is None:
+                    return
+                parsed = parse_response(line)
+                if parsed.kind == ResponseKind.RX_FRAME:
+                    assert parsed.frame is not None
+                    self._rx.append(parsed.frame)
+                    continue
+                return  # ack/unknown line consumed; stop draining
 
     # --------------------------------------------------------- internal
 
@@ -425,6 +444,20 @@ class DeviceSession:
                 line, self._buffer = self._buffer, b""
                 return line
             if now >= deadline:
+                # One final opportunistic poll: a frame already in
+                # flight when the window closed still counts. Without
+                # it, receive(timeout=0) would never touch the
+                # transport and a zero-window sweep would miss every
+                # echo (MED-7).
+                if not self._buffer:
+                    try:
+                        final = self._transport.read(_MIN_READ)
+                    except TransportError as error:
+                        raise DeviceError(
+                            f"transport died: {error}") from error
+                    if final:
+                        self._buffer += final
+                        continue
                 if self._buffer:
                     line, self._buffer = self._buffer, b""
                     return line

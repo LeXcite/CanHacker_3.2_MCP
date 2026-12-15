@@ -15,6 +15,7 @@ from .device import DeviceError, DeviceSession
 from .harness import (
     ServerState,
     aggregated_message_dict,
+    apply_saved_config,
     frame_dict,
     guard,
     identity_dict,
@@ -104,7 +105,13 @@ def register_device_tools(server: MCPServer,
     @server.tool()
     @guard
     def device_connect(port: str = "COM8", timeout: float = 2.0) -> dict:
-        """Connect to the CAN-Hacker device and read its identity."""
+        """Connect to the CAN-Hacker device and read its identity.
+
+        Any gateway/hw-filter config saved before connecting (via
+        gateway_configure, gateway_load, filter_configure,
+        filter_load) is reprogrammed on the device right after the
+        handshake; ``applied_commands`` reports how many went out.
+        """
         if state.session is not None:
             raise DeviceError(
                 "already connected -- device_disconnect first")
@@ -112,7 +119,9 @@ def register_device_tools(server: MCPServer,
         identity = session.connect(timeout=timeout)  # rolls back on fail
         state.session = session
         state.port = port
-        return {"port": port, "identity": identity_dict(identity)}
+        applied = apply_saved_config(session, state)
+        return {"port": port, "identity": identity_dict(identity),
+                "applied_commands": applied}
 
     @server.tool()
     @guard

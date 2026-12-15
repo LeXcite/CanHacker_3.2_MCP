@@ -14,8 +14,8 @@ from typing import TYPE_CHECKING, Any
 from .analyzer import AggregatedMessage
 from .dbc import DbcError, DbcRegistry, MessageInfo, SignalInfo
 from .device import DeviceError, DeviceSession
-from .filters import FilterSet
-from .gateway import GatewayConfig
+from .filters import FilterSet, device_filter_commands
+from .gateway import GatewayConfig, gateway_commands
 from .models import CanFrame, DeviceIdentity
 from .traces import TraceHeader, TraceRow
 from .transmit import TxEngine
@@ -56,6 +56,30 @@ class ServerState:
 
 def _default_session_factory(port: str) -> DeviceSession:
     return DeviceSession(SerialTransport(port))
+
+
+def apply_saved_config(session: DeviceSession,
+                       state: ServerState) -> int:
+    """Reprogram the saved gateway + hw-filter config on the device.
+
+    Called right after ``device_connect`` so a configuration saved
+    BEFORE connecting is not silently lost (host/device parity, MED-4;
+    CBA writes the gateway config to a file and applies it). A fresh
+    device has no stale filter slots, so no trailing clears here --
+    the configure/load tools handle shrinking sets themselves.
+    Returns the number of device commands sent.
+    """
+    commands: list[bytes] = []
+    for channel in (1, 2):
+        gateway_config = state.gateway.get(channel)
+        if gateway_config.enabled or gateway_config.filters:
+            commands += gateway_commands(gateway_config)
+        channel_filter = state.filters.get(channel)
+        if channel_filter.hw:
+            commands += device_filter_commands(channel, channel_filter.hw)
+    if commands:
+        session.fire_commands(commands)
+    return len(commands)
 
 
 # ------------------------------------------------------------- envelope
