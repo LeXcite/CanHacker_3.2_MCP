@@ -32,6 +32,14 @@ DEVICE_STATUS = {
     "jsonrpc": "2.0", "id": 3, "method": "tools/call",
     "params": {"name": "device_status", "arguments": {}},
 }
+RESOURCES_LIST = {"jsonrpc": "2.0", "id": 4,
+                  "method": "resources/list"}
+PROMPTS_LIST = {"jsonrpc": "2.0", "id": 5,
+                "method": "prompts/list"}
+RESOURCE_READ = {
+    "jsonrpc": "2.0", "id": 6, "method": "resources/read",
+    "params": {"uri": "device://info"},
+}
 
 
 def main() -> int:
@@ -46,7 +54,8 @@ def main() -> int:
     )
     try:
         for request in (INITIALIZE, INITIALIZED, TOOLS_LIST,
-                        DEVICE_STATUS):
+                        DEVICE_STATUS, RESOURCES_LIST, PROMPTS_LIST,
+                        RESOURCE_READ):
             assert proc.stdin is not None
             proc.stdin.write(json.dumps(request) + "\n")
             proc.stdin.flush()
@@ -70,6 +79,21 @@ def main() -> int:
                 content = message["result"]["content"][0]["text"]
                 payload = json.loads(content)
                 print(f"device_status: ok={payload['ok']} "
+                      f"connected={payload['connected']}")
+            elif label == "resources/list":
+                resources = message["result"]["resources"]
+                uris = sorted(resource["uri"] for resource in resources)
+                print(f"resources/list: {len(uris)} static resources")
+                print("  " + ", ".join(uris))
+            elif label == "prompts/list":
+                prompts = message["result"]["prompts"]
+                names = sorted(prompt["name"] for prompt in prompts)
+                print(f"prompts/list: {len(names)} prompts")
+                print("  " + ", ".join(names))
+            elif label == "resources/read":
+                content = message["result"]["contents"][0]["text"]
+                payload = json.loads(content)
+                print(f"resources/read device://info: "
                       f"connected={payload['connected']}")
         print("stdio smoke: PASS")
         return 0

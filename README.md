@@ -186,6 +186,7 @@ Design notes:
 ```bash
 python -m pytest              # 284 tests, 2 skipped (live COM8)
 python -m pytest --cov=canhacker --cov-report=term
+python -m ruff check canhacker tests   # lint (dev extra)
 python spikes/mcp_stdio_smoke.py   # raw stdio JSON-RPC smoke
 ```
 
