@@ -235,9 +235,9 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   - cantools 46 API gotchas: `Database.messages` (no `.db`);
     `Message.is_multiplexed` is True for EVERY message (unreliable) —
     count via `Signal.is_multiplexer` instead; `load_file(strict=)`.
-- **Package status (v0.2.0, 284 tests + 2 COM8 skips, 93% cov,
-  20 commits `f810e7e..7d222b3` + docs/spikes; live E2E accepted
-  via MCP):**
+- **Package status (v0.2.0 + post-review batch, 308 tests + 2 COM8
+  skips, 94% cov, ruff clean, 28 commits `f810e7e..67dc3ba`; live
+  E2E accepted via MCP):**
   `canhacker/models.py` (frozen pydantic domain models),
   `protocol.py` (command builders per 2021-12 spec + probe-discovered
   L/P), `parser.py` (ParsedResponse/ResponseKind + RX line parser),
@@ -265,7 +265,8 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   filters 4, gateway 5, firmware 1, traces 3, dbc 7), `server.py` +
   `__main__.py` (stdio entry, `python -m canhacker` / console script
   `canhacker`).
-  TDD evidence: `docs/releases/0.2.0/tdd.md` (cycles 1-18).
+  TDD evidence: `docs/releases/0.2.0/tdd.md` (cycles 1-18 + review
+  fix cycles 21-25).
   OpenCode registration: repo-root `opencode.json` (local MCP).
   Stdio smoke: `spikes/mcp_stdio_smoke.py` (PASS: initialize ->
   tools -> call). Live E2E (P7.7, via MCP tools only): connect ->

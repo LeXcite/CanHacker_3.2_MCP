@@ -130,6 +130,26 @@ restarted). Gate 80%+ satisfied across all cycles (P7.6).
 
 ## Merge evidence
 
-Cycle commits are linear on `main` (`f810e7e..7d222b3`, 20 commits
+Cycle commits are linear on `main` (`f810e7e..67dc3ba`, 28 commits
 including docs); no squash planned. This report preserves the
 RED/GREEN record independently of future history edits.
+
+## Review fix cycles (21-25, post-0.2.0)
+
+A code-reviewer agent audited the night-batch modules (threads/leaks,
+RLock concurrency, silent failures, COM8 quirks): verdict BLOCK with
+2 HIGH, 8 MEDIUM, 10 LOW findings. Every finding was fixed TDD-style
+(RED first, GREEN after), one commit per cycle:
+
+| Cycle | Commit | Findings fixed | RED evidence | GREEN evidence |
+|-------|--------|----------------|--------------|----------------|
+| 21 | `f8ffaad` | HIGH-1 bus_stats reset window; HIGH-2 gateway trailing-slot disable; MED-2 BomberRun finished-on-error; MED-5 guarded envelope types; LOW-6 type annotation | 5 failing tests (bus_stats window, gR tail slots, envelope on junk input, finished flag) | `5 passed`, then 288 passed |
+| 22 | `028ad97` | MED-1 TxEngine.stop confirmation + restartable; MED-8 disconnect halts background runs, close() under lock; LOW-10 add() id under lock, all-or-nothing transmit_start | 3 failing tests (stop bool, live-thread ref, partial task set) | 292 passed |
+| 23 | `f0038b6` | MED-3 omitted keys preserve; MED-4 apply_saved_config on connect + load reprograms; MED-6 arithmetic sweep_count; MED-7 batched fire_commands + write-only sweep sends + final opportunistic read | 8 failing tests (preserve, applied_commands, batched write, materialization guards) | 300 passed |
+| 24 | `3a6a22a` | LOW-1 CRC room; LOW-2 GatewayFilter alias; LOW-3 data_size separator; LOW-4 firmware_scan skips; LOW-5 unused param; LOW-7 repeat>=1; LOW-8 aggregator key; LOW-9 deque | 6 failing tests | 306 passed |
+| 25 | `67dc3ba` | LOW-10 BomberRun.stop confirmation + double-thread refusal; stats under session lock | 2 failing tests (stop bool, stuck-run rejection) | 308 passed |
+
+Suite at cycle 25: **308 passed, 2 skipped (live COM8), 94%
+coverage**, ruff clean. The reviewer's "what is good" list (CRC
+check value, deadlock-free lock order, daemon-thread hygiene,
+COM8-quirk tolerance, envelope convention) needed no changes.

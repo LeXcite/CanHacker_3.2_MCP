@@ -1,5 +1,57 @@
 # Changelog
 
+## Unreleased (post-0.2.0 review batch)
+
+Full code review (code-reviewer agent) over the night-batch modules:
+2 CRITICAL-free, 2 HIGH, 8 MEDIUM, 10 LOW findings — all fixed in
+five TDD cycles (21-25, commits `f8ffaad..67dc3ba`). 308 tests,
+94% coverage, ruff clean.
+
+### Fixed
+
+- **HIGH-1:** `bus_stats(reset=True)` now returns the accumulated
+  window and zeroes the counters afterwards (was: always zeros).
+- **HIGH-2:** `gateway_configure` disables stale trailing filter
+  slots when the set shrinks (`clear_slots`), matching the spec's
+  "disable before reconfigure" rule.
+- **MED-1:** `TxEngine.stop()` returns a confirmation bool, keeps
+  the live-thread reference on join timeout, and resets the engine
+  error (restartable after a COM death).
+- **MED-2:** `BomberRun.status()` flips `finished` on the error path
+  (the bomber_sweep prompt polls until then).
+- **MED-3:** `filter_configure` omitted keys preserve the previous
+  values (no silent hw-filter wipe); explicit `[]` clears a part.
+- **MED-4:** `device_connect` reprograms the saved gateway/hw-filter
+  config (`applied_commands`); `gateway_load`/`filter_load`
+  reprogram a connected device instead of diverging silently.
+- **MED-5:** `GUARDED_ERRORS` covers KeyError/TypeError/IndexError —
+  the `{"ok": false}` envelope holds for junk dict input too.
+- **MED-6:** bomber sweeps count arithmetically (`sweep_count`,
+  O(1)); a full 29-bit sweep no longer materializes 33.5M ids.
+- **MED-7:** `fire_commands` batches the whole burst into ONE write +
+  one drain window (~55 ms instead of ~55 ms *per command*); sweep
+  sends are write-only; `_next_line` keeps one opportunistic final
+  read at the deadline so zero-window echoes are still caught.
+- **MED-8:** `device_disconnect` halts TX/bomber threads and clears
+  the state; `DeviceSession.close()` runs under the session lock.
+- **LOW:** CRC room validation in `BomberConfig`; `GatewayFilter` is
+  now an alias of `HwFilter` (one class, two domain names); firmware
+  `data_size` excludes the `[Data]` separator; `firmware_scan`
+  reports skipped corrupt packages instead of losing the listing;
+  `register_prompts` drops its unused parameter; selftest rejects
+  `repeat=0`; the aggregator key includes extended/rtr; the RX queue
+  is a deque; `BomberRun.stop()` confirms thread death and
+  `bomber_start` refuses to double-thread; stats snapshot/reset run
+  under the session lock.
+
+### Changed
+
+- `device_connect` envelope gains `applied_commands`.
+- `firmware_list` envelope gains `skipped` (path + error per corrupt
+  package).
+- Tooling: ruff adopted as the linter (dev extras); 142 lint fixes
+  across the package (ECC refactor cycle `b7f4fce`).
+
 ## 0.2.0 (2026-12-16, night batch)
 
 Completes the Phase 3/5/6/7 feature surface and the MCP polish layer

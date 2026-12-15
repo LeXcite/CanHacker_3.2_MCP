@@ -47,7 +47,7 @@ Every tool returns the envelope `{"ok": true, ...}` or
 
 | Tool | Purpose |
 |------|---------|
-| `device_connect` | Open the COM port, read identity (V/VS/VH) |
+| `device_connect` | Open the COM port, read identity (V/VS/VH); applies saved gateway/filter config |
 | `device_disconnect` | Close the session |
 | `device_status` | Session state, identity, per-channel states |
 | `channel_configure` | Speed / FD speed / terminator — **before** open (latch rule) |
@@ -184,7 +184,7 @@ Design notes:
 ## Development
 
 ```bash
-python -m pytest              # 284 tests, 2 skipped (live COM8)
+python -m pytest              # 308 tests, 2 skipped (live COM8)
 python -m pytest --cov=canhacker --cov-report=term
 python -m ruff check canhacker tests   # lint (dev extra)
 python spikes/mcp_stdio_smoke.py   # raw stdio JSON-RPC smoke
