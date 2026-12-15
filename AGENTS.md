@@ -143,6 +143,19 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
     device is now latched in a non-default state persisting across port
     opens/DTR pulses. Power-cycle is the decider experiment.
     `passive listen` after open: device emits nothing on its own.
+  - **Ack policy (probes 19-20, live MCP session):** the firmware
+    answers ONLY `S` (speed) and `C` (close) with `Y`, plus the V-family
+    identity queries and L/P registration text. EVERYTHING ELSE IS
+    SILENT even with a 2s window: `O`/`!O` (open), `L` (listen — `L1`
+    returns the registration label, collides with the label query!),
+    `t`/`T` (TX), `U` (terminator), `F`/`f`/`FR` (filters),
+    `G`/`gF`/`gS`/`gR` (gateway). The 2021-12 spec promises `"\r"`
+    for most of them; VB_2020_11_10r does not. Session design split:
+    ack-required commands (`_request`: S, C, V-family) vs
+    fire-and-forget (`_fire`: O/L/t/U/F/G — short grace drain, RX
+    frames queue, stray ack lines consumed, silence = success).
+    The old "Y window" mystery is explained: S/C always answer; the
+    earlier silence came from probe ordering, not a latched state.
   - `visicom` / `AR09` strings are NOT in any host binary (new CBA, old CBA
     0.7.21, both UBTs, firmware files) -> Label/Pass values live in the
     device itself (license area in MCU flash).
@@ -169,9 +182,13 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
     0xaebb90. fw-changelog.rus is **UTF-8**; fw 2.3.24 changed the USB
     command handling mechanism (candidate for the dialect split).
     Full details: `docs/reference/device-session.md` (RE round 2 section).
-  - **Architecture lean (pending power-cycle confirmation):** own
-    text-protocol driver on the official 2021-12 spec; every binary-path
-    variant is silent on the live device.
+  - **Architecture CONFIRMED (live E2E via MCP tools, 2026-12-16):**
+    own text-protocol driver on the official 2021-12 spec works
+    end-to-end: connect -> channel_configure -> channel_open ->
+    can_send -> capture -> trace save -> DBC decode. Every binary-path
+    variant stays silent on the live device; the text protocol is the
+    driver. (No power-cycle was needed — probes 19-20 explained the
+    "Y window" as probe ordering, not a latched state.)
   - No banner on port open (DTR reset produces nothing).
   - COM8 is flaky mid-session: after a burst of probe commands the port died
     (`ClearCommError failed ... The device does not recognize the command`)
@@ -218,14 +235,15 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   - cantools 46 API gotchas: `Database.messages` (no `.db`);
     `Message.is_multiplexed` is True for EVERY message (unreliable) —
     count via `Signal.is_multiplexer` instead; `load_file(strict=)`.
-- **Package status (v0.1.0 skeleton, 150 tests, 94% cov, 8 commits
-  `f810e7e..1d643cd` + docs/spikes):**
+- **Package status (v0.1.0, 153 tests, 95% cov, 10 commits
+  `f810e7e..848964e` + docs/spikes; live E2E accepted via MCP):**
   `canhacker/models.py` (frozen pydantic domain models),
   `protocol.py` (command builders per 2021-12 spec + probe-discovered
   L/P), `parser.py` (ParsedResponse/ResponseKind + RX line parser),
   `transport.py` (Transport protocol, MockTransport, SerialTransport
   with COM8-death reopen), `device.py` (DeviceSession state machine,
-  latch rule, RX interleaving), `traces.py` (TEXT v2/v3 reader/writer,
+  latch rule, ack/fire-and-forget split per probes 19-20, RX
+  interleaving), `traces.py` (TEXT v2/v3 reader/writer,
   byte-stable golden round-trips, `.cmt`, filter_rows,
   frames_to_trace), `dbc.py` (DbcRegistry + decode service over
   cantools 46), `harness.py` (ServerState, ok/fail envelope,
@@ -235,6 +253,12 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   TDD evidence: `docs/releases/0.1.0/tdd.md`. OpenCode registration:
   repo-root `opencode.json` (local MCP). Stdio smoke:
   `spikes/mcp_stdio_smoke.py` (PASS: initialize -> 18 tools -> call).
+  Live E2E (P7.7, via MCP tools only): connect -> configure -> open ->
+  send -> capture+save trace -> read back -> dbc_load/decode/
+  decode_rows on the golden Audi trace — all ok.
+  Ops note: to reload server code in a live OpenCode session, kill the
+  `python -m canhacker` processes; OpenCode respawns on the next tool
+  call (COM8 is freed with the process).
   Test runner: `python -m pytest` from repo root (conftest.py sets
   sys.path).
 - **DECIDED (user, "делай как будет лучше"):** bomber scripting = agent

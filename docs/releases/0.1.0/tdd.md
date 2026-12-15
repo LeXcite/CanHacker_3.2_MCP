@@ -36,6 +36,7 @@ first) -> GREEN -> checkpoint commit. Spikes are labelled as such
 | 6 | DBC registry + decode (`dbc.py`) | collection error: no `canhacker.dbc`; then 14 failures: `NamedSignalValue` not `str` | 115/115 pass (dbc.py 97% cov) | `c85d954` |
 | 7 | Trace queries + capture bridge | import error: no `filter_rows`/`frames_to_trace` | 128/128 pass | `f8f7493` |
 | 8 | MCP server (`harness.py`, `tools_*.py`, `server.py`) | collection error: no `canhacker.harness`; then 1 failure: test omitted `dbc_path` argument | 150/150 pass + stdio smoke PASS (18 tools over the wire) | `1d643cd` |
+| 9 | Ack policy (probes 19-20): `_fire` vs `_request` split in `device.py` | live `channel_open` timed out on silent `O10`; probes mapped ack policy (only S/C answer `Y`); 3 new session tests (silent open+send, terminator fire, fire consumes ack) | 153/153 pass (95% cov) + live E2E via MCP tools (connect->configure->open->send->capture->trace->dbc) all ok | `848964e` |
 
 ## Test specification (human-readable guarantees)
 
@@ -94,9 +95,10 @@ Gate 80%+ satisfied (P7.6 coverage half).
 - `__main__.py` / `server.main()`: entry shims, covered by the stdio
   smoke script rather than pytest.
 - `server.py` 89%: `main()` uncovered (stdio block).
-- Device-dependent acceptance (P3.7 loopback self-test, P3.9
-  capture+transmit on the real bus) still pending the user's
-  power-cycle + loopback-cable experiments.
+- Device-dependent acceptance: P2.6/P7.7 DONE live via MCP tools
+  (connect/configure/open/send/capture/trace/dbc). Remaining: P3.7
+  loopback self-test and P3.9 capture+transmit on a real bus need the
+  loopback cable / car wiring (bus was quiet during E2E: 0 frames).
 
 ## Merge evidence
 

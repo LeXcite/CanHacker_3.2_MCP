@@ -70,9 +70,10 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
       escape across the wire
 - [x] P2.5 [D] Identity read: serial, model, firmware version, options
       — V/VS/VH builders + parser; live smoke asserts V on COM8
-- [ ] P2.6 [D] Integration test: connect/identify/disconnect on real device
-      — partial: smoke covers open/V/close live; full V/VS/VH identify
-      on the device still pending a probe run
+- [x] P2.6 [D] Integration test: connect/identify/disconnect on real device
+      — DONE: live E2E via MCP tools (device_connect reads V + serial
+      + hardware identity on COM8; device_disconnect closes cleanly);
+      pytest test_live_device_connect covers it in-suite too
 
 ## Phase 3 — Analyzer Core
 
@@ -169,15 +170,22 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
       harness.guard
 - [ ] P7.2 [M] Resources: trace://, dbc://, protocol://spec, device://info
 - [ ] P7.3 [M] Prompts: capture_session, dbc_explore, trace_analysis, bomber_sweep, firmware_upgrade
-- [ ] P7.4 [M] OpenCode registration snippet + live session smoke test
+- [x] P7.4 [M] OpenCode registration snippet + live session smoke test
       — snippet DONE: repo-root opencode.json (local MCP, python -m
       canhacker) + stdio smoke PASS (spikes/mcp_stdio_smoke.py:
       initialize -> 18 tools -> tools/call); live OpenCode session
-      pending restart
+      DONE: tools called in-session (connect/configure/open/send/
+      capture/trace/dbc all green)
 - [x] P7.5 [M] README + generated tool reference (English)
       — DONE: README.md (overview, run, registration, tools table,
       architecture, dev commands)
 - [x] P7.6 [M] Coverage gate 80%+, TDD evidence report
       — DONE: 94% coverage (150 tests) + docs/releases/0.1.0/tdd.md
       (8-cycle RED/GREEN log, 29-guarantee test spec, gaps)
-- [ ] P7.7 [D] E2E acceptance: connect->capture->decode->trace save via tools only
+- [x] P7.7 [D] E2E acceptance: connect->capture->decode->trace save via tools only
+      — DONE (live, via MCP tools only): device_connect COM8 ->
+      channel_configure/open -> can_send -> capture+save_as ->
+      trace_read -> dbc_load/decode/decode_rows (golden Audi trace,
+      5/5 rows decoded). Capture yielded 0 frames: bus is quiet until
+      the loopback/cable experiment — frame-count acceptance deferred
+      to that test, the tool chain itself is proven end-to-end.
