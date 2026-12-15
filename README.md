@@ -38,7 +38,7 @@ Project config (`opencode.json` in the repo root):
 }
 ```
 
-## Tools (18)
+## Tools (19)
 
 Every tool returns the envelope `{"ok": true, ...}` or
 `{"ok": false, "error": ..., "error_type": ...}`.
@@ -55,7 +55,8 @@ Every tool returns the envelope `{"ok": true, ...}` or
 | `channel_close` | Close a channel; config commands work again |
 | `can_send` | Transmit one frame (11/29-bit, data, RTR) |
 | `can_receive` | Next received frame, or null when quiet |
-| `capture` | Collect frames for N seconds; optionally save a trace |
+| `capture` | Ring-buffer capture for N seconds; per-channel rate + bus-load estimates, optional aggregate (unique messages + changed-byte mask) and trace save |
+| `bus_stats` | Per-channel RX/TX/error counters for the session |
 
 ### Traces
 
@@ -85,6 +86,7 @@ canhacker/
   parser.py      response + RX frame line parser
   transport.py   Transport protocol, MockTransport, SerialTransport
   device.py      DeviceSession state machine (latch rule, RX queue)
+  analyzer.py    capture ring buffer, message aggregator, bus stats
   traces.py      TEXT v2/v3 reader/writer, queries, .cmt
   dbc.py         DBC registry + decode service (cantools 46)
   harness.py     server state, error envelope, serializers
@@ -97,6 +99,10 @@ Design notes:
 - The device enforces a **latch rule**: configuration commands are
   ignored after `channel_open`; the session mirrors it so mistakes
   fail fast instead of vanishing.
+- **Ack policy (live probes):** firmware VB_2020_11_10r answers only
+  `S`/`C` (speed/close) with `Y` plus identity queries; `O`/`t`/`U`/
+  filters/gateway are silent. The session splits commands into
+  ack-required vs fire-and-forget accordingly.
 - COM8 is flaky mid-burst (dies and recovers); the transport
   tolerates death by reopening.
 - Trace files round-trip **byte-stably** against the user's golden
@@ -105,12 +111,12 @@ Design notes:
 ## Development
 
 ```bash
-python -m pytest              # 150 tests
+python -m pytest              # 177 tests
 python -m pytest --cov=canhacker --cov-report=term
 python spikes/mcp_stdio_smoke.py   # raw stdio JSON-RPC smoke
 ```
 
-Coverage gate: 80%+ (currently 94%).
+Coverage gate: 80%+ (currently 93%).
 
 Docs: `docs/reference/device-session.md` (live probe evidence),
 `docs/reference/text-protocol-ru.txt` (protocol spec),

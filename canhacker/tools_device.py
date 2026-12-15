@@ -4,9 +4,17 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
-from .device import DeviceError
+from .analyzer import (
+    CaptureBuffer,
+    MessageAggregator,
+    frame_bits,
+    frames_per_second,
+    span_seconds,
+)
+from .device import DeviceError, DeviceSession
 from .harness import (
     ServerState,
+    aggregated_message_dict,
     frame_dict,
     guard,
     identity_dict,
@@ -20,6 +28,33 @@ if TYPE_CHECKING:
 #: Capture polls the session with a short per-read deadline so a quiet
 #: bus does not stall the whole window.
 _POLL = 0.05
+
+#: Ring-buffer capacity when the caller does not set max_frames.
+_DEFAULT_CAPACITY = 10_000
+
+
+def _channel_report(session: DeviceSession,
+                    buffer: CaptureBuffer) -> dict:
+    """Per-channel frame count, measured rate, and bus-load estimate."""
+    report: dict = {}
+    for channel in (1, 2):
+        channel_frames = buffer.frames(channel=channel)
+        fps = frames_per_second(channel_frames)
+        bitrate = session.speed_bps(channel)
+        load: float | None = None
+        if bitrate is not None and channel_frames:
+            span = span_seconds(channel_frames)
+            if span > 0:
+                bits = sum(frame_bits(frame)
+                           for frame in channel_frames)
+                load = bits / span / bitrate * 100.0
+        report[str(channel)] = {
+            "frames": len(channel_frames),
+            "rate_fps": fps,
+            "bitrate_bps": bitrate,
+            "load_percent": load,
+        }
+    return report
 
 
 def register_device_tools(server: "MCPServer",
@@ -160,25 +195,54 @@ def register_device_tools(server: "MCPServer",
     @server.tool()
     @guard
     def capture(duration: float = 5.0, max_frames: int | None = None,
+                aggregate: bool = False,
                 save_as: str | None = None) -> dict:
         """Collect received frames for ``duration`` seconds.
 
-        Stops early at ``max_frames``. With ``save_as`` the frames are
-        also written as a TEXT v3 trace file.
+        A ring buffer keeps the most recent ``max_frames`` frames
+        (default 10000); evictions are counted in ``dropped``. The
+        payload carries per-channel frame counts, measured rates, and
+        bus-load estimates (when a channel speed was configured).
+        With ``aggregate`` the frames are also folded into unique
+        messages with a per-byte changed mask. With ``save_as`` the
+        kept frames are written as a TEXT v3 trace file.
         """
         session = state.require_session()
+        capacity = (max_frames if max_frames is not None
+                    else _DEFAULT_CAPACITY)
+        buffer = CaptureBuffer(capacity=capacity)
+        aggregator = MessageAggregator()
         deadline = time.monotonic() + duration
-        frames: list[CanFrame] = []
         while time.monotonic() < deadline:
-            if max_frames is not None and len(frames) >= max_frames:
-                break
-            remaining = max(0.01, deadline - time.monotonic())
+            remaining = max(_POLL, deadline - time.monotonic())
             frame = session.receive(timeout=min(_POLL, remaining))
             if frame is not None:
-                frames.append(frame)
-        payload: dict = {"frames": [frame_dict(frame) for frame in frames],
-                         "count": len(frames)}
+                buffer.add(frame)
+                aggregator.update(frame)
+        frames = buffer.frames()
+        payload: dict = {
+            "frames": [frame_dict(frame) for frame in frames],
+            "count": len(frames),
+            "dropped": buffer.dropped,
+            "channels": _channel_report(session, buffer),
+        }
+        if aggregate:
+            payload["messages"] = [aggregated_message_dict(message)
+                                   for message in aggregator.messages()]
         if save_as:
             write_trace(frames_to_trace(frames), save_as)
             payload["saved"] = save_as
         return payload
+
+    @server.tool()
+    @guard
+    def bus_stats(reset: bool = False) -> dict:
+        """Per-channel RX/TX/error counters for this session.
+
+        Counters cover the whole session; ``reset=True`` zeroes them
+        after reading (measurement-window pattern).
+        """
+        session = state.require_session()
+        if reset:
+            session.stats.reset()
+        return {"stats": session.stats.snapshot()}

@@ -10,6 +10,7 @@ from __future__ import annotations
 from functools import wraps
 from typing import Any, Callable, Optional
 
+from .analyzer import AggregatedMessage
 from .device import DeviceError, DeviceSession
 from .dbc import DbcError, DbcRegistry, MessageInfo, SignalInfo
 from .models import CanFrame, DeviceIdentity
@@ -103,6 +104,23 @@ def frame_dict(frame: CanFrame) -> dict:
         "fd": frame.fd,
         "brs": frame.brs,
         "timestamp_ms": frame.timestamp_ms,
+    }
+
+
+def aggregated_message_dict(message: AggregatedMessage) -> dict:
+    """Serialized aggregated (unique) message with changed-byte mask."""
+    return {
+        "channel": message.channel,
+        "frame_id": message.frame_id,
+        "frame_id_hex": f"{message.frame_id:X}",
+        "extended": message.extended,
+        "rtr": message.rtr,
+        "dlc": message.dlc,
+        "data_hex": message.data.hex().upper(),
+        "changed_hex": message.changed.hex().upper(),
+        "count": message.count,
+        "first_ts_ms": message.first_ts_ms,
+        "last_ts_ms": message.last_ts_ms,
     }
 
 

@@ -32,7 +32,8 @@ from enum import Enum
 from typing import Optional, Union
 
 from . import protocol
-from .models import CanFrame, DeviceIdentity
+from .analyzer import BusStats
+from .models import SPEED_BPS, CanFrame, DeviceIdentity
 from .parser import ParsedResponse, ResponseKind, parse_response
 from .transport import Transport, TransportError
 
@@ -83,6 +84,9 @@ class DeviceSession:
         }
         self._buffer = b""
         self._rx: list[CanFrame] = []
+        self._stats = BusStats()
+        self._speeds: dict[int, int] = {}
+        self._fd_speeds: dict[int, int] = {}
 
     # ------------------------------------------------------ properties
 
@@ -96,6 +100,21 @@ class DeviceSession:
 
     def channel_state(self, channel: int) -> ChannelState:
         return self._channels[channel]
+
+    @property
+    def stats(self) -> BusStats:
+        """Per-channel RX/TX/error counters (P3.6)."""
+        return self._stats
+
+    def speed_bps(self, channel: int) -> Optional[int]:
+        """Classic-CAN bitrate configured for a channel, or None.
+
+        Records what :meth:`set_speed` asked for (the device acks S);
+        the FD data-phase bitrate is tracked separately and not
+        reported here.
+        """
+        index = self._speeds.get(channel)
+        return SPEED_BPS.get(index) if index is not None else None
 
     # --------------------------------------------------------- connect
 
@@ -149,6 +168,9 @@ class DeviceSession:
         self._channels = {1: ChannelState.CLOSED, 2: ChannelState.CLOSED}
         self._buffer = b""
         self._rx.clear()
+        self._stats.reset()
+        self._speeds.clear()
+        self._fd_speeds.clear()
 
     # -------------------------------------------------------- channels
 
@@ -159,6 +181,7 @@ class DeviceSession:
         self._check_channel(channel)
         self._config(protocol.cmd_set_speed(channel, index),
                      channel=channel, timeout=timeout)
+        self._speeds[channel] = index
 
     def set_fd_speed(self, channel: int, index: int,
                      timeout: float = 1.0) -> None:
@@ -167,6 +190,7 @@ class DeviceSession:
         self._check_channel(channel)
         self._config(protocol.cmd_set_fd_speed(channel, index),
                      channel=channel, timeout=timeout)
+        self._fd_speeds[channel] = index
 
     def set_terminator(self, channel: int, on: bool,
                        timeout: float = 1.0) -> None:
@@ -230,6 +254,7 @@ class DeviceSession:
             raise DeviceError(
                 f"channel {frame.channel} is closed -- open it first")
         self._fire(protocol.cmd_send(frame), timeout=timeout)
+        self._stats.record_tx(frame)
 
     def receive(self, timeout: float = 1.0) -> Optional[CanFrame]:
         """Return the next received frame, or None on timeout.
@@ -239,7 +264,9 @@ class DeviceSession:
         """
         self._require_identified()
         if self._rx:
-            return self._rx.pop(0)
+            frame = self._rx.pop(0)
+            self._stats.record_rx(frame)
+            return frame
         deadline = time.monotonic() + timeout
         while True:
             line = self._next_line(deadline)
@@ -248,6 +275,7 @@ class DeviceSession:
             parsed = parse_response(line)
             if parsed.kind == ResponseKind.RX_FRAME:
                 assert parsed.frame is not None
+                self._stats.record_rx(parsed.frame)
                 return parsed.frame
             # acks / unknown noise: skip and keep waiting
 

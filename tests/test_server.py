@@ -226,6 +226,103 @@ def test_capture_saves_trace(tmp_path):
     assert trace.rows[0].frame_id == 0x123
 
 
+# ------------------------------------------------------ analyzer (P3.x)
+
+
+def _rx(*specs: tuple[int, bytes, int]) -> bytes:
+    """RX frame lines for a mock response: (frame_id, data, ts_ms)."""
+    out = bytearray()
+    for frame_id, data, ts in specs:
+        out += (f"t1{frame_id:03X}{len(data):X}"
+                f"{data.hex()}{ts:04d}\r").encode()
+    return bytes(out)
+
+
+def test_capture_ring_buffer_keeps_recent_frames():
+    # 5 frames arrive, max_frames=3 -> the LAST 3 survive, 2 dropped
+    extra = {b"C1\r": _rx((0x123, b"\x00", 0), (0x124, b"\x00", 0),
+                          (0x125, b"\x00", 0), (0x126, b"\x00", 0),
+                          (0x127, b"\x00", 0)) + b"\r"}
+    state = mock_state(extra)
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "channel_open", channel=1)
+    call(server, "channel_close", channel=1)
+
+    envelope = call(server, "capture", duration=0.2, max_frames=3)
+    assert envelope["ok"] is True
+    assert envelope["count"] == 3
+    assert envelope["dropped"] == 2
+    assert [f["frame_id"] for f in envelope["frames"]] == \
+        [0x125, 0x126, 0x127]
+
+
+def test_capture_aggregate_option():
+    extra = {b"C1\r": _rx((0x123, b"\xAA", 0), (0x123, b"\xBB", 100))
+             + b"\r"}
+    state = mock_state(extra)
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "channel_open", channel=1)
+    call(server, "channel_close", channel=1)
+
+    envelope = call(server, "capture", duration=0.2, aggregate=True)
+    assert envelope["ok"] is True
+    messages = envelope["messages"]
+    assert len(messages) == 1
+    assert messages[0]["frame_id"] == 0x123
+    assert messages[0]["count"] == 2
+    assert messages[0]["data_hex"] == "BB"
+    assert messages[0]["changed_hex"] == "01"  # byte 0 changed AA -> BB
+
+
+def test_capture_reports_rate_and_bus_load():
+    extra = {b"C1\r": _rx((0x123, b"\x00", 0), (0x124, b"\x00", 500),
+                          (0x125, b"\x00", 1000)) + b"\r"}
+    state = mock_state(extra)
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "channel_configure", channel=1, speed_index=10)  # 500k
+    call(server, "channel_open", channel=1)
+    call(server, "channel_close", channel=1)
+
+    envelope = call(server, "capture", duration=0.2)
+    assert envelope["ok"] is True
+    channel1 = envelope["channels"]["1"]
+    assert channel1["frames"] == 3
+    assert channel1["rate_fps"] == pytest.approx(2.0)  # 3 frames / 1 s
+    assert channel1["bitrate_bps"] == 500_000
+    # 3 frames * (47 + 8) bits over a 1 s window at 500 kbit/s
+    assert channel1["load_percent"] == pytest.approx(3 * 55 / 5000)
+
+
+def test_bus_stats_counts_sends_and_resets():
+    state = mock_state()
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "channel_open", channel=1)
+    call(server, "channel_open", channel=2)
+    call(server, "can_send", channel=1, frame_id=0x123, data_hex="00")
+    call(server, "can_send", channel=1, frame_id=0x123, data_hex="00")
+    call(server, "can_send", channel=2, frame_id=0x456)
+
+    stats = call(server, "bus_stats")
+    assert stats["ok"] is True
+    assert stats["stats"]["1"]["tx"] == 2
+    assert stats["stats"]["2"]["tx"] == 1
+
+    reset = call(server, "bus_stats", reset=True)
+    assert reset["stats"]["1"]["tx"] == 0
+    assert reset["stats"]["2"]["tx"] == 0
+
+
+def test_bus_stats_before_connect_fails():
+    server = build_server(mock_state())
+    envelope = call(server, "bus_stats")
+    assert envelope["ok"] is False
+    assert "device_connect" in envelope["error"]
+
+
 # ---------------------------------------------------------------- traces
 
 def test_trace_read_paging():
@@ -310,7 +407,7 @@ def test_server_lists_all_tools():
     expected = {
         "device_connect", "device_disconnect", "device_status",
         "channel_configure", "channel_open", "channel_close",
-        "can_send", "can_receive", "capture",
+        "can_send", "can_receive", "capture", "bus_stats",
         "trace_read", "trace_query", "trace_write",
         "dbc_load", "dbc_unload", "dbc_list", "dbc_message",
         "dbc_decode", "dbc_decode_rows",

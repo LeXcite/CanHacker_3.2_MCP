@@ -243,6 +243,31 @@ def test_send_queues_interleaved_rx():
     s.close()
 
 
+# ------------------------------------------------------- stats + speed
+
+
+def test_session_stats_track_tx_and_rx():
+    extra = {b"C1\r": b"t11231000042\r\r"}  # close emits one RX frame
+    s = connected_session(extra=extra)
+    s.open_channel(1)
+    s.send(CanFrame(channel=1, frame_id=0x123, data=b"\x00"), timeout=0.2)
+    assert s.stats.counters(1).tx == 1
+    s.close_channel(1)
+    assert s.receive(timeout=0.3) is not None
+    assert s.stats.counters(1).rx == 1
+    s.close()
+
+
+def test_session_speed_bps_tracking():
+    s = connected_session()
+    assert s.speed_bps(1) is None  # nothing configured yet
+    s.set_speed(1, 10)
+    assert s.speed_bps(1) == 500_000
+    s.set_speed(2, 7)
+    assert s.speed_bps(2) == 125_000
+    s.close()
+
+
 # ------------------------------------------------------------- receive
 
 def test_receive_returns_interleaved_frame():
