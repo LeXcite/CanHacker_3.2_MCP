@@ -1,0 +1,220 @@
+"""TX task engine (P3.4/P3.5): periodic frames with loop control.
+
+CarBUSAnalyzer parity (TframeCANTasks / TframeBase8Tasks /
+TframeBase64Tasks): a task = one frame shape + period + repeat count.
+``count=0`` means "until stopped". Tasks send on their own schedule;
+the engine is either stepped manually (``tick``, fake clock -- the
+default for tests) or run on a background thread (``start``/``stop``,
+the mode used by the MCP tools).
+
+Thread safety: the engine has its own lock; ``send_fn`` is whatever
+the caller wires (in production: ``DeviceSession.send``). A send
+failure is recorded on the engine (``error``) and halts the loop, so
+a dead COM port cannot spin forever.
+"""
+from __future__ import annotations
+
+import threading
+import time
+from dataclasses import dataclass, field
+from typing import Callable, Optional
+
+from .models import CanFrame
+
+#: Loop sleep when running on the background thread.
+_LOOP_SLEEP = 0.005
+
+
+@dataclass(frozen=True)
+class TxTask:
+    """Declarative periodic-task definition (user-facing snapshot)."""
+
+    task_id: int
+    channel: int
+    frame_id: int
+    data: bytes = b""
+    extended_id: bool = False
+    rtr: bool = False
+    fd: bool = False
+    brs: bool = False
+    dlc: Optional[int] = None
+    period_s: float = 0.1
+    count: int = 0          # 0 = unlimited (until stopped)
+
+    def to_dict(self) -> dict:
+        return {
+            "task_id": self.task_id,
+            "channel": self.channel,
+            "frame_id": self.frame_id,
+            "data_hex": self.data.hex().upper(),
+            "extended_id": self.extended_id,
+            "rtr": self.rtr,
+            "fd": self.fd,
+            "brs": self.brs,
+            "dlc": self.dlc,
+            "period_ms": self.period_s * 1000.0,
+            "count": self.count,
+        }
+
+
+@dataclass
+class _Record:
+    """Internal per-task scheduling state."""
+
+    task: TxTask
+    frame: CanFrame
+    next_due: float = 0.0
+    sent: int = 0
+    done: bool = False
+    error: Optional[str] = None
+
+
+class TxEngine:
+    """Schedules and transmits periodic TX tasks.
+
+    ``send_fn(frame)`` performs the actual transmission; ``clock()``
+    returns the current time (inject a fake clock for deterministic
+    tests). First send is due immediately when a task is added.
+    """
+
+    def __init__(self, send_fn: Callable[[CanFrame], None],
+                 clock: Callable[[], float] = time.monotonic) -> None:
+        self._send_fn = send_fn
+        self._clock = clock
+        self._lock = threading.RLock()
+        self._records: dict[int, _Record] = {}
+        self._next_id = 0
+        self._thread: Optional[threading.Thread] = None
+        self._stop = threading.Event()
+        self._error: Optional[str] = None
+
+    # ------------------------------------------------------ properties
+
+    @property
+    def running(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
+    @property
+    def error(self) -> Optional[str]:
+        """Last send failure (e.g. dead COM port), if any."""
+        with self._lock:
+            return self._error
+
+    @property
+    def all_done(self) -> bool:
+        """True when no task has pending sends (empty set: trivially)."""
+        with self._lock:
+            return all(record.done
+                       for record in self._records.values())
+
+    # --------------------------------------------------------- tasks
+
+    def add(self, channel: int, frame_id: int, data_hex: str = "",
+            period_ms: float = 100.0, count: int = 0,
+            extended_id: bool = False, rtr: bool = False,
+            fd: bool = False, brs: bool = False,
+            dlc: Optional[int] = None) -> TxTask:
+        """Register a task; returns it. First send is due immediately."""
+        if period_ms <= 0:
+            raise ValueError(f"period_ms must be > 0, got {period_ms}")
+        if count < 0:
+            raise ValueError(f"count must be >= 0, got {count}")
+        data = bytes.fromhex(data_hex) if data_hex else b""
+        try:
+            frame = CanFrame(channel=channel, frame_id=frame_id,
+                             data=data, extended_id=extended_id,
+                             rtr=rtr, fd=fd, brs=brs, dlc=dlc)
+        except ValueError as exc:
+            raise ValueError(f"bad frame shape: {exc}") from exc
+        task = TxTask(task_id=self._next_id, channel=channel,
+                      frame_id=frame_id, data=data,
+                      extended_id=extended_id, rtr=rtr, fd=fd, brs=brs,
+                      dlc=dlc, period_s=period_ms / 1000.0, count=count)
+        with self._lock:
+            record = _Record(task=task, frame=frame,
+                             next_due=self._clock())
+            self._records[task.task_id] = record
+            self._next_id += 1
+        return task
+
+    def remove(self, task_id: int) -> None:
+        """Delete a task (its sends stop)."""
+        with self._lock:
+            if task_id not in self._records:
+                raise ValueError(f"unknown task {task_id}")
+            del self._records[task_id]
+
+    def clear(self) -> None:
+        """Delete all tasks."""
+        with self._lock:
+            self._records.clear()
+
+    def status(self) -> list[dict]:
+        """Per-task progress snapshot."""
+        with self._lock:
+            rows = []
+            for record in self._records.values():
+                row = record.task.to_dict()
+                row.update({"sent": record.sent, "done": record.done,
+                            "error": record.error})
+                rows.append(row)
+            return rows
+
+    # ----------------------------------------------------- scheduler
+
+    def tick(self, now: Optional[float] = None) -> list[CanFrame]:
+        """Send every task due at ``now``; returns the sent frames.
+
+        Pure scheduling step -- the deterministic test entry point.
+        Period starts after the actual send, so a slow host degrades
+        into fewer frames per second, never a burst catch-up.
+        """
+        current = now if now is not None else self._clock()
+        sent: list[CanFrame] = []
+        with self._lock:
+            for record in self._records.values():
+                if record.done or current < record.next_due:
+                    continue
+                try:
+                    self._send_fn(record.frame)
+                except Exception as exc:          # noqa: BLE001
+                    record.error = str(exc)
+                    record.done = True
+                    self._error = str(exc)
+                    continue
+                record.sent += 1
+                sent.append(record.frame)
+                if record.task.count and record.sent >= record.task.count:
+                    record.done = True
+                else:
+                    record.next_due = current + record.task.period_s
+        return sent
+
+    # --------------------------------------------------- thread mode
+
+    def start(self) -> None:
+        """Run the schedule on a background thread (idempotent)."""
+        if self.running:
+            return
+        self._stop.clear()
+        self._thread = threading.Thread(
+            target=self._loop, name="canhacker-tx", daemon=True)
+        self._thread.start()
+
+    def stop(self, timeout: float = 2.0) -> None:
+        """Signal the thread to stop and wait for it."""
+        self._stop.set()
+        thread = self._thread
+        if thread is not None:
+            thread.join(timeout=timeout)
+        self._thread = None
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            with self._lock:
+                halted = self._error is not None
+                nothing_left = (bool(self._records) and self.all_done)
+            if halted or nothing_left:
+                return
+            self.tick()
+            self._stop.wait(_LOOP_SLEEP)

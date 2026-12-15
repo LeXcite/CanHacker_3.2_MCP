@@ -27,6 +27,7 @@ for :meth:`DeviceSession.receive`.
 """
 from __future__ import annotations
 
+import threading
 import time
 from enum import Enum
 from typing import Iterable, Optional, Union
@@ -87,6 +88,10 @@ class DeviceSession:
         self._stats = BusStats()
         self._speeds: dict[int, int] = {}
         self._fd_speeds: dict[int, int] = {}
+        # The TX engine runs its own thread; the wire (transport +
+        # line buffer + rx queue) is shared with the tool threads, so
+        # every wire-touching public method takes this reentrant lock.
+        self._lock = threading.RLock()
 
     # ------------------------------------------------------ properties
 
@@ -248,13 +253,15 @@ class DeviceSession:
         """Transmit one frame; the channel must be open.
 
         Fire-and-forget: t/T is silent on this firmware (probes 19-20).
+        Safe to call from the TX engine thread.
         """
-        self._require_identified()
-        if self._channels[frame.channel] == ChannelState.CLOSED:
-            raise DeviceError(
-                f"channel {frame.channel} is closed -- open it first")
-        self._fire(protocol.cmd_send(frame), timeout=timeout)
-        self._stats.record_tx(frame)
+        with self._lock:
+            self._require_identified()
+            if self._channels[frame.channel] == ChannelState.CLOSED:
+                raise DeviceError(
+                    f"channel {frame.channel} is closed -- open it first")
+            self._fire(protocol.cmd_send(frame), timeout=timeout)
+            self._stats.record_tx(frame)
 
     def receive(self, timeout: float = 1.0) -> Optional[CanFrame]:
         """Return the next received frame, or None on timeout.
@@ -262,22 +269,23 @@ class DeviceSession:
         Frames queued by earlier commands (RX lines seen while waiting
         for an ack) are returned first.
         """
-        self._require_identified()
-        if self._rx:
-            frame = self._rx.pop(0)
-            self._stats.record_rx(frame)
-            return frame
-        deadline = time.monotonic() + timeout
-        while True:
-            line = self._next_line(deadline)
-            if line is None:
-                return None
-            parsed = parse_response(line)
-            if parsed.kind == ResponseKind.RX_FRAME:
-                assert parsed.frame is not None
-                self._stats.record_rx(parsed.frame)
-                return parsed.frame
-            # acks / unknown noise: skip and keep waiting
+        with self._lock:
+            self._require_identified()
+            if self._rx:
+                frame = self._rx.pop(0)
+                self._stats.record_rx(frame)
+                return frame
+            deadline = time.monotonic() + timeout
+            while True:
+                line = self._next_line(deadline)
+                if line is None:
+                    return None
+                parsed = parse_response(line)
+                if parsed.kind == ResponseKind.RX_FRAME:
+                    assert parsed.frame is not None
+                    self._stats.record_rx(parsed.frame)
+                    return parsed.frame
+                # acks / unknown noise: skip and keep waiting
 
     def fire_commands(self, commands: Iterable[bytes],
                       timeout: float = 0.02) -> None:
@@ -287,9 +295,10 @@ class DeviceSession:
         nor G/gF (probes 19-20), so the drain window only catches RX
         noise and stray spec-compliant acks.
         """
-        self._require_identified()
-        for command in commands:
-            self._fire(command, timeout=timeout)
+        with self._lock:
+            self._require_identified()
+            for command in commands:
+                self._fire(command, timeout=timeout)
 
     # --------------------------------------------------------- internal
 
@@ -341,19 +350,20 @@ class DeviceSession:
         spec-compliant firmware that DOES answer stays in sync;
         silence means success (VB_2020_11_10r, probes 19-20).
         """
-        self._require_connected()
-        self._transport.write(command)
-        deadline = time.monotonic() + timeout
-        while True:
-            line = self._next_line(deadline)
-            if line is None:
-                return
-            parsed = parse_response(line)
-            if parsed.kind == ResponseKind.RX_FRAME:
-                assert parsed.frame is not None
-                self._rx.append(parsed.frame)
-                continue
-            return  # ack/unknown line consumed; stop draining
+        with self._lock:
+            self._require_connected()
+            self._transport.write(command)
+            deadline = time.monotonic() + timeout
+            while True:
+                line = self._next_line(deadline)
+                if line is None:
+                    return
+                parsed = parse_response(line)
+                if parsed.kind == ResponseKind.RX_FRAME:
+                    assert parsed.frame is not None
+                    self._rx.append(parsed.frame)
+                    continue
+                return  # ack/unknown line consumed; stop draining
 
     def _try_text(self, command: bytes, timeout: float = 1.0) -> Optional[str]:
         """Read a free-text answer (L/P); None when the device is silent."""
@@ -373,25 +383,26 @@ class DeviceSession:
         RX frames seen on the way are queued for receive(); other lines
         (acks, unknown text) are skipped.
         """
-        self._require_connected()
-        self._transport.write(command)
-        deadline = time.monotonic() + timeout
-        while True:
-            line = self._next_line(deadline)
-            if line is None:
-                kinds = (expect if isinstance(expect, tuple)
-                         else (expect,))
-                pretty = "/".join(kind.value for kind in kinds)
-                raise DeviceTimeout(
-                    f"no {pretty} response within {timeout}s")
-            parsed = parse_response(line)
-            if parsed.kind == ResponseKind.RX_FRAME:
-                assert parsed.frame is not None
-                self._rx.append(parsed.frame)
-                continue
-            kinds = expect if isinstance(expect, tuple) else (expect,)
-            if parsed.kind in kinds:
-                return parsed
+        with self._lock:
+            self._require_connected()
+            self._transport.write(command)
+            deadline = time.monotonic() + timeout
+            while True:
+                line = self._next_line(deadline)
+                if line is None:
+                    kinds = (expect if isinstance(expect, tuple)
+                             else (expect,))
+                    pretty = "/".join(kind.value for kind in kinds)
+                    raise DeviceTimeout(
+                        f"no {pretty} response within {timeout}s")
+                parsed = parse_response(line)
+                if parsed.kind == ResponseKind.RX_FRAME:
+                    assert parsed.frame is not None
+                    self._rx.append(parsed.frame)
+                    continue
+                kinds = expect if isinstance(expect, tuple) else (expect,)
+                if parsed.kind in kinds:
+                    return parsed
 
     def _next_line(self, deadline: float) -> Optional[bytes]:
         """Return the next complete line from the buffer/transport.

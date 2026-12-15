@@ -81,19 +81,32 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
       — DONE: canhacker/analyzer.py CaptureBuffer (drop-oldest,
       per-channel demux views); capture tool now rings into it and
       reports dropped + per-channel rate/bus-load
-- [ ] P3.2 [M] HW filter (ID+mask) + range filters with exclusion
+- [x] P3.2 [M] HW filter (ID+mask) + range filters with exclusion
+      — DONE: canhacker/filters.py (HwFilter/RangeFilter/ChannelFilter/
+      FilterSet, JSON save/load), device slots 0-13/14-27 per spec,
+      4 filter tools, capture applies filters (filtered_out count)
 - [x] P3.3 [M] Aggregator of unique messages + changed-byte tracking
       — DONE: MessageAggregator (unique by channel+id, per-byte
       changed mask, counts, first/last ts); capture(aggregate=True)
       returns the folded messages
-- [ ] P3.4 [M] TX engine: single frame (ext ID, RTR, ack toggle)
-- [ ] P3.5 [M] TX sequences: periodic tasks, loop/count control
+- [x] P3.4 [M] TX engine: single frame (ext ID, RTR, ack toggle)
+      — DONE: can_send (11/29-bit, RTR+dlc, FD flags via model);
+      TxEngine validation reuses CanFrame shape checks
+- [x] P3.5 [M] TX sequences: periodic tasks, loop/count control
+      — DONE: canhacker/transmit.py TxEngine (fake-clock tick +
+      background thread), session RLock for the TX thread,
+      transmit_start/status/stop tools
 - [x] P3.6 [M] Statistics: per-channel counters, bus load
       — DONE: BusStats (rx/tx/errors per channel) wired into
       DeviceSession.send/receive + speed tracking; bus_stats tool;
       capture reports load_percent from configured bitrate
-- [ ] P3.7 [M->D] Self-test scenario (CH1-CH2 loopback) + real-device run
-- [ ] P3.8 [M] Throughput stress test at 4000/8000 fps on mock transport
+- [x] P3.7 [M->D] Self-test scenario (CH1-CH2 loopback) + real-device run
+      — DONE (mock): canhacker/selftest.py run_loopback + selftest
+      tool with diagnostics; REAL-DEVICE run deferred to tomorrow
+      (needs the loopback cable)
+- [x] P3.8 [M] Throughput stress test at 4000/8000 fps on mock transport
+      — DONE: CaptureBuffer 8000-frame stress + 8000-line RX queue
+      drain tests
 - [ ] P3.9 [D] Capture+transmit acceptance on real device
 
 ## Phase 4 — Traces

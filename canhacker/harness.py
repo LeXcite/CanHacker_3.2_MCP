@@ -16,6 +16,7 @@ from .dbc import DbcError, DbcRegistry, MessageInfo, SignalInfo
 from .filters import FilterSet
 from .models import CanFrame, DeviceIdentity
 from .transport import SerialTransport, TransportError
+from .transmit import TxEngine
 from .traces import TraceHeader, TraceRow
 
 
@@ -32,6 +33,7 @@ class ServerState:
         self.port: Optional[str] = None
         self.dbc = DbcRegistry()
         self.filters = FilterSet()
+        self.transmit: Optional[TxEngine] = None
 
     def make_session(self, port: str) -> DeviceSession:
         return self._session_factory(port)

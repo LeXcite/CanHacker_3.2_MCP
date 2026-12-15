@@ -6,6 +6,7 @@ schema validation, the guard, and serialization at once.
 """
 import asyncio
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -420,6 +421,58 @@ def test_selftest_tool_fails_without_echo():
     assert envelope["diagnostics"]  # at least the cable hint
 
 
+# ------------------------------------------------- transmit (P3.4/P3.5)
+
+
+def test_transmit_start_requires_session():
+    server = build_server(mock_state())
+    envelope = call(server, "transmit_start",
+                    tasks=[{"channel": 1, "frame_id": 0x123}])
+    assert envelope["ok"] is False
+    assert "device_connect" in envelope["error"]
+
+
+def test_transmit_start_status_stop_cycle():
+    state = mock_state()
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "channel_open", channel=1)
+
+    started = call(server, "transmit_start", tasks=[{
+        "channel": 1, "frame_id": 0x123, "data_hex": "DEAD",
+        "period_ms": 10, "count": 0}])
+    assert started["ok"] is True
+    assert started["running"] is True
+    assert len(started["tasks"]) == 1
+
+    time.sleep(0.15)
+    status = call(server, "transmit_status")
+    assert status["ok"] is True
+    assert status["tasks"][0]["sent"] >= 2
+
+    stopped = call(server, "transmit_stop")
+    assert stopped["ok"] is True
+    assert stopped["running"] is False
+    assert stopped["tasks"][0]["sent"] >= 2  # progress kept for status
+
+
+def test_transmit_status_without_tasks():
+    server = build_server(mock_state())
+    envelope = call(server, "transmit_status")
+    assert envelope == {"ok": True, "running": False,
+                        "tasks": [], "error": None}
+
+
+def test_transmit_start_rejects_bad_task():
+    state = mock_state()
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    envelope = call(server, "transmit_start", tasks=[
+        {"channel": 1, "frame_id": 0x123, "period_ms": 0}])
+    assert envelope["ok"] is False
+    assert "period_ms" in envelope["error"]
+
+
 # ---------------------------------------------------------------- traces
 
 def test_trace_read_paging():
@@ -506,6 +559,7 @@ def test_server_lists_all_tools():
         "channel_configure", "channel_open", "channel_close",
         "can_send", "can_receive", "capture", "bus_stats",
         "selftest",
+        "transmit_start", "transmit_status", "transmit_stop",
         "filter_configure", "filters_status", "filter_save",
         "filter_load",
         "trace_read", "trace_query", "trace_write",

@@ -21,6 +21,7 @@ from .harness import (
 )
 from .models import CanFrame
 from .selftest import run_loopback
+from .transmit import TxEngine
 from .traces import frames_to_trace, write_trace
 
 if TYPE_CHECKING:
@@ -276,3 +277,58 @@ def register_device_tools(server: "MCPServer",
         return {"passed": report.passed, "sent": report.sent,
                 "matched": report.matched,
                 "diagnostics": list(report.diagnostics)}
+
+    @server.tool()
+    @guard
+    def transmit_start(tasks: list[dict], replace: bool = True) -> dict:
+        """Start periodic TX tasks on a background thread (P3.5).
+
+        Each task: ``{"channel": 1|2, "frame_id": int, "data_hex": "",
+        "period_ms": 100, "count": 0, "extended": false, "rtr": false,
+        "dlc": null}`` -- ``count=0`` repeats until stopped. The first
+        send of every task is immediate; later sends follow the
+        period. ``replace=True`` (default) stops and clears any
+        previous task set; ``replace=False`` adds to the running set.
+        """
+        session = state.require_session()
+        if state.transmit is not None and replace:
+            state.transmit.stop()
+            state.transmit = None
+        engine = state.transmit if (state.transmit is not None
+                                    and not replace) else \
+            TxEngine(send_fn=session.send)
+        for spec in tasks:
+            engine.add(
+                channel=int(spec["channel"]),
+                frame_id=int(spec["frame_id"]),
+                data_hex=str(spec.get("data_hex", "")),
+                period_ms=float(spec.get("period_ms", 100.0)),
+                count=int(spec.get("count", 0)),
+                extended_id=bool(spec.get("extended", False)),
+                rtr=bool(spec.get("rtr", False)),
+                dlc=(int(spec["dlc"]) if spec.get("dlc") is not None
+                     else None))
+        engine.start()
+        state.transmit = engine
+        return {"running": engine.running, "tasks": engine.status()}
+
+    @server.tool()
+    @guard
+    def transmit_status() -> dict:
+        """Progress of the current TX task set (sent counts, errors)."""
+        engine = state.transmit
+        if engine is None:
+            return {"running": False, "tasks": [], "error": None}
+        return {"running": engine.running, "tasks": engine.status(),
+                "error": engine.error}
+
+    @server.tool()
+    @guard
+    def transmit_stop() -> dict:
+        """Stop the TX thread; task progress stays readable via status."""
+        engine = state.transmit
+        if engine is None:
+            return {"running": False, "tasks": [], "error": None}
+        engine.stop()
+        return {"running": False, "tasks": engine.status(),
+                "error": engine.error}
