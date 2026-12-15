@@ -1,0 +1,10 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "canhacker": {
+      "type": "local",
+      "command": ["python", "-m", "canhacker"],
+      "enabled": true
+    }
+  }
+}

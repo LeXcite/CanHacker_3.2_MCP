@@ -38,6 +38,7 @@ def build_server(state: Optional[ServerState] = None) -> MCPServer:
     server = MCPServer(
         name="canhacker",
         title="CAN Hacker",
+        version="0.1.0",
         description=("Drive the CAN-Hacker 3.2 device: channels, "
                      "capture, transmit, traces, DBC decode."),
         instructions=_INSTRUCTIONS,

@@ -218,15 +218,25 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   - cantools 46 API gotchas: `Database.messages` (no `.db`);
     `Message.is_multiplexed` is True for EVERY message (unreliable) —
     count via `Signal.is_multiplexer` instead; `load_file(strict=)`.
-- **Package status (device-independent skeleton, 99 tests, 94% cov):**
+- **Package status (v0.1.0 skeleton, 150 tests, 94% cov, 8 commits
+  `f810e7e..1d643cd` + docs/spikes):**
   `canhacker/models.py` (frozen pydantic domain models),
   `protocol.py` (command builders per 2021-12 spec + probe-discovered
   L/P), `parser.py` (ParsedResponse/ResponseKind + RX line parser),
   `transport.py` (Transport protocol, MockTransport, SerialTransport
   with COM8-death reopen), `device.py` (DeviceSession state machine,
   latch rule, RX interleaving), `traces.py` (TEXT v2/v3 reader/writer,
-  byte-stable golden round-trips, `.cmt` reader). Test runner:
-  `python -m pytest` from repo root (conftest.py sets sys.path).
+  byte-stable golden round-trips, `.cmt`, filter_rows,
+  frames_to_trace), `dbc.py` (DbcRegistry + decode service over
+  cantools 46), `harness.py` (ServerState, ok/fail envelope,
+  serializers), `tools_device.py`/`tools_traces.py`/`tools_dbc.py`
+  (18 MCP tools), `server.py` + `__main__.py` (stdio entry,
+  `python -m canhacker` / console script `canhacker`).
+  TDD evidence: `docs/releases/0.1.0/tdd.md`. OpenCode registration:
+  repo-root `opencode.json` (local MCP). Stdio smoke:
+  `spikes/mcp_stdio_smoke.py` (PASS: initialize -> 18 tools -> call).
+  Test runner: `python -m pytest` from repo root (conftest.py sets
+  sys.path).
 - **DECIDED (user, "делай как будет лучше"):** bomber scripting = agent
   discretion -> adopt the plan's recommendation: **declarative-first**
   (ID sweep + data patterns cover ~90%), JS engine (quickjs) kept as a
