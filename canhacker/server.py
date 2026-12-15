@@ -64,7 +64,7 @@ def build_server(state: ServerState | None = None) -> MCPServer:
     register_trace_tools(server, state)
     register_dbc_tools(server, state)
     register_resources(server, state)
-    register_prompts(server, state)
+    register_prompts(server)
     return server
 
 

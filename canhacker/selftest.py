@@ -42,6 +42,8 @@ def run_loopback(session: DeviceSession, *,
     shared RX queue until every frame echoes back on CH2 or the
     deadline passes.
     """
+    if repeat < 1:
+        raise ValueError(f"repeat must be >= 1, got {repeat}")
     for channel in (1, 2):
         if session.channel_state(channel) != ChannelState.CLOSED:
             session.close_channel(channel)

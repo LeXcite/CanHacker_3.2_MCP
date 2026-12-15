@@ -129,6 +129,10 @@ class BomberConfig:
             if len(body) > self.dlc:
                 raise ValueError(
                     f"data_hex is {len(body)} bytes but dlc={self.dlc}")
+            if self.crc and len(body) > self.dlc - 1:
+                raise ValueError(
+                    f"data_hex is {len(body)} bytes but dlc="
+                    f"{self.dlc} leaves no room for the CRC byte")
         if self.window_s < 0:
             raise ValueError(f"window_s must be >= 0, got {self.window_s}")
 

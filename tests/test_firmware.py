@@ -80,3 +80,24 @@ def test_firmware_info_to_dict():
     assert data["version"] == "2.2.8.67"
     assert data["format"] == "fw"
     assert data["data_size"] == 123
+
+def test_data_size_excludes_the_section_separator(tmp_path):
+    """LOW-3: [Data] payload size must not count the CRLF separator."""
+    path = tmp_path / "mini.fw"
+    path.write_bytes(b"[Firmware]\nVersion=1.0\n[Data]\r\n\x01\x02\x03")
+    info = parse_firmware_header(path)
+    assert info.data_size == 3
+
+
+def test_firmware_scan_skips_corrupt_packages(tmp_path):
+    """LOW-4: one bad file must not lose the whole listing."""
+    from canhacker.firmware import firmware_scan
+    good = tmp_path / "good.fw"
+    good.write_bytes(b"[Firmware]\nVersion=1.0\n[Data]\r\n\x00")
+    bad = tmp_path / "bad.fw"
+    bad.write_bytes(b"no firmware section here")
+    infos, skipped = firmware_scan(tmp_path)
+    assert [info.version for info in infos] == ["1.0"]
+    assert len(skipped) == 1
+    assert skipped[0]["path"].endswith("bad.fw")
+    assert skipped[0]["error"]

@@ -227,3 +227,17 @@ def test_capture_buffer_stress_overflow_keeps_recent():
     kept = buf.frames()
     assert kept[0].frame_id == 7000 & 0x7FF
     assert kept[-1].frame_id == 7999 & 0x7FF
+
+
+def test_aggregator_separates_extended_and_rtr_same_id():
+    """LOW-8: id+channel alone is not a unique-message key."""
+    agg = MessageAggregator()
+    agg.update(frame(channel=1, frame_id=0x123, data=b"\x01"))
+    agg.update(frame(channel=1, frame_id=0x123, data=b"\x02",
+                     extended_id=True))
+    agg.update(frame(channel=1, frame_id=0x123, rtr=True, dlc=8))
+    assert agg.count == 3
+    plain = agg.get(1, 0x123)
+    assert plain is not None and plain.data == b"\x01"
+    ext = agg.get(1, 0x123, extended=True)
+    assert ext is not None and ext.data == b"\x02"

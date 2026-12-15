@@ -19,41 +19,16 @@ import json
 from dataclasses import dataclass
 
 from . import protocol
+from .filters import HwFilter
 
 #: Forwarding filter slots per channel (spec: 16 per channel).
 GW_SLOTS_PER_CHANNEL = 16
 
-_ID_MAX = 0x1FFF_FFFF
-_ID_11_MAX = 0x7FF
-
-
-@dataclass(frozen=True)
-class GatewayFilter:
-    """Forwarding filter entry: ``(id & mask) == (value & mask)``."""
-
-    frame_id: int
-    mask: int = 0
-
-    def __post_init__(self) -> None:
-        for name, value in (("frame_id", self.frame_id),
-                            ("mask", self.mask)):
-            if not 0 <= value <= _ID_MAX:
-                raise ValueError(
-                    f"{name} 0x{value:X} out of 29-bit range")
-
-    @property
-    def frame_type(self) -> int:
-        return 1 if (self.frame_id | self.mask) > _ID_11_MAX else 0
-
-    def accepts(self, frame_id: int) -> bool:
-        return (frame_id & self.mask) == (self.frame_id & self.mask)
-
-    def to_dict(self) -> dict:
-        return {"id": self.frame_id, "mask": self.mask}
-
-    @classmethod
-    def from_dict(cls, data: dict) -> GatewayFilter:
-        return cls(frame_id=int(data["id"]), mask=int(data.get("mask", 0)))
+#: Forwarding filters have the exact same shape and matching rule as
+#: hardware filters -- ``(id & mask) == (value & mask)``, 29-bit id
+#: space, 11/29-bit frame-type digit. One class, two domain names
+#: (LOW-2 DRY); gateway code keeps reading ``GatewayFilter``.
+GatewayFilter = HwFilter
 
 
 @dataclass(frozen=True)

@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections import deque
 from collections.abc import Iterable
 from enum import Enum
 
@@ -85,7 +86,7 @@ class DeviceSession:
             2: ChannelState.CLOSED,
         }
         self._buffer = b""
-        self._rx: list[CanFrame] = []
+        self._rx: deque[CanFrame] = deque()
         self._stats = BusStats()
         self._speeds: dict[int, int] = {}
         self._fd_speeds: dict[int, int] = {}
@@ -275,7 +276,7 @@ class DeviceSession:
         with self._lock:
             self._require_identified()
             if self._rx:
-                frame = self._rx.pop(0)
+                frame = self._rx.popleft()
                 self._stats.record_rx(frame)
                 return frame
             deadline = time.monotonic() + timeout

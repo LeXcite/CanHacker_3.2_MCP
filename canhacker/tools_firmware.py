@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from .firmware import DEFAULT_FIRMWARE_DIR
-from .firmware import firmware_list as scan_firmware
+from .firmware import firmware_scan as scan_firmware
 from .harness import ServerState, guard
 
 if TYPE_CHECKING:
@@ -22,14 +22,18 @@ def register_firmware_tools(server: MCPServer,
         ``directory`` defaults to the extracted CarBUSAnalyzer UBT
         tree inside this repository. Each entry carries Device,
         Version, Index, DeviceOptions, PkgOption, Signature and the
-        [Data] payload size. Flashing (UBT protocol) is P6.6.
+        [Data] payload size. Corrupt packages land in ``skipped``
+        instead of losing the listing. Flashing (UBT protocol) is
+        P6.6.
         """
         root = directory if directory is not None else str(
             DEFAULT_FIRMWARE_DIR)
         try:
-            infos = scan_firmware(root)
+            infos, skipped = scan_firmware(root)
         except FileNotFoundError:
-            return {"count": 0, "firmware": [], "directory": root,
+            return {"count": 0, "firmware": [], "skipped": [],
+                    "directory": root,
                     "note": "vendor tree not found -- pass a directory"}
-        return {"count": len(infos), "directory": root,
+        return {"count": len(infos), "skipped": skipped,
+                "directory": root,
                 "firmware": [info.to_dict() for info in infos]}

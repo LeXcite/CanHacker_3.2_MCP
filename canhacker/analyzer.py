@@ -106,19 +106,23 @@ class MessageAggregator:
     """Unique-message table with changed-byte tracking (P3.3).
 
     Mirrors the CarBUSAnalyzer receive-window aggregator: one entry
-    per (channel, frame_id); every :meth:`update` replaces the entry
-    with an immutable :class:`AggregatedMessage` view.
+    per (channel, frame_id, extended, rtr) -- the numeric id alone is
+    NOT unique (an 11-bit and a 29-bit frame share it, LOW-8); every
+    :meth:`update` replaces the entry with an immutable
+    :class:`AggregatedMessage` view.
     """
 
     def __init__(self) -> None:
-        self._messages: dict[tuple[int, int], AggregatedMessage] = {}
+        self._messages: dict[tuple[int, int, bool, bool],
+                             AggregatedMessage] = {}
 
     @property
     def count(self) -> int:
         return len(self._messages)
 
     def update(self, frame: CanFrame) -> AggregatedMessage:
-        key = (frame.channel, frame.frame_id)
+        key = (frame.channel, frame.frame_id, frame.extended_id,
+               frame.rtr)
         previous = self._messages.get(key)
         if previous is None:
             changed = b"\x01" * len(frame.data)
@@ -143,9 +147,10 @@ class MessageAggregator:
         self._messages[key] = message
         return message
 
-    def get(self, channel: int,
-            frame_id: int) -> AggregatedMessage | None:
-        return self._messages.get((channel, frame_id))
+    def get(self, channel: int, frame_id: int, *,
+            extended: bool = False, rtr: bool = False
+            ) -> AggregatedMessage | None:
+        return self._messages.get((channel, frame_id, extended, rtr))
 
     def messages(self) -> tuple[AggregatedMessage, ...]:
         """All entries sorted by (channel, frame_id)."""

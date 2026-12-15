@@ -212,3 +212,12 @@ def test_run_bomber_does_not_materialize_ids(monkeypatch):
     report = bomber_module.run_bomber(session, config)
     assert report.swept == 3
     assert report.found_ids == [0x101]
+
+
+def test_bomber_config_crc_needs_room_in_payload():
+    """LOW-1: a data_hex that fills the dlc must not silently drop CRC."""
+    with pytest.raises(ValueError):
+        BomberConfig(channel=1, id_start=0, id_end=1, dlc=2,
+                     data_hex="AABB", crc="xor8")
+    BomberConfig(channel=1, id_start=0, id_end=1, dlc=3,
+                 data_hex="AABB", crc="xor8")   # room for the CRC

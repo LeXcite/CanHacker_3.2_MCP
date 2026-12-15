@@ -85,6 +85,12 @@ def parse_firmware_header(path) -> FirmwareInfo:
             f"{path}: [Firmware] section without Version -- "
             "not a firmware package")
     suffix = Path(path).suffix.lstrip(".")
+    # the payload starts after the [Data] marker AND its line
+    # separator -- data_size must not count the separator (LOW-3)
+    payload_start = cut + len(_DATA_MARKER)
+    while (payload_start < len(raw)
+           and raw[payload_start] in (0x0D, 0x0A)):
+        payload_start += 1
     return FirmwareInfo(
         path=str(path),
         pkg_version=fields.get("PkgVersion"),
@@ -95,20 +101,39 @@ def parse_firmware_header(path) -> FirmwareInfo:
         device_options=fields.get("DeviceOptions", ""),
         name=fields.get("Name", ""),
         pkg_option=fields.get("PkgOption", ""),
-        data_size=len(raw) - cut - len(_DATA_MARKER),
+        data_size=len(raw) - payload_start,
         format=suffix,
     )
 
 
-def firmware_list(directory) -> list[FirmwareInfo]:
-    """Scan a directory tree for .fw/.fw2 packages, sorted by identity."""
+def firmware_scan(directory
+                  ) -> tuple[list[FirmwareInfo], list[dict]]:
+    """Scan a directory tree; return ``(parsed, skipped)``.
+
+    ``skipped`` entries are ``{"path": ..., "error": ...}`` for
+    corrupt packages -- one bad file must not lose the whole listing
+    (LOW-4). ``infos`` is sorted by identity, ``skipped`` by path.
+    """
     root = Path(directory)
     if not root.is_dir():
         raise FileNotFoundError(
             f"firmware directory not found: {root}")
     paths = sorted(root.rglob("*.fw")) + sorted(root.rglob("*.fw2"))
-    infos = [parse_firmware_header(path) for path in paths]
+    infos: list[FirmwareInfo] = []
+    skipped: list[dict] = []
+    for path in paths:
+        try:
+            infos.append(parse_firmware_header(path))
+        except (ValueError, OSError) as exc:
+            skipped.append({"path": str(path), "error": str(exc)})
     infos.sort(key=lambda info: (
         info.device, _version_key(info.version), info.format,
         info.path))
+    skipped.sort(key=lambda entry: entry["path"])
+    return infos, skipped
+
+
+def firmware_list(directory) -> list[FirmwareInfo]:
+    """Scan a directory tree for .fw/.fw2 packages, sorted by identity."""
+    infos, _ = firmware_scan(directory)
     return infos

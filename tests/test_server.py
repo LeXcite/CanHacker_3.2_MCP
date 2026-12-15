@@ -466,6 +466,16 @@ def test_selftest_tool_fails_without_echo():
     assert envelope["diagnostics"]  # at least the cable hint
 
 
+def test_selftest_repeat_zero_is_rejected():
+    """LOW-7: repeat=0 was an empty victory (passed with 0 frames)."""
+    state = mock_state()
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    envelope = call(server, "selftest", repeat=0)
+    assert envelope["ok"] is False
+    assert "repeat" in envelope["error"]
+
+
 # ------------------------------------------------- transmit (P3.4/P3.5)
 
 
@@ -807,6 +817,18 @@ def test_firmware_list_tool_explicit_directory(tmp_path):
     assert envelope["ok"] is True
     assert envelope["count"] == 0
     assert envelope["firmware"] == []
+
+
+def test_firmware_list_tool_reports_skipped(tmp_path):
+    """LOW-4: the tool surfaces skipped corrupt packages."""
+    (tmp_path / "good.fw").write_bytes(
+        b"[Firmware]\nVersion=1.0\n[Data]\r\n\x00")
+    (tmp_path / "bad.fw").write_bytes(b"no section")
+    server = build_server(mock_state())
+    envelope = call(server, "firmware_list", directory=str(tmp_path))
+    assert envelope["ok"] is True
+    assert envelope["count"] == 1
+    assert len(envelope["skipped"]) == 1
 
 
 def test_firmware_list_tool_missing_directory(tmp_path):
