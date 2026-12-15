@@ -115,7 +115,8 @@ def test_open_fd():
 def test_filter_id_and_mask():
     # "Fiit12345678": F + ii(2 hex) + t + value(8 hex)
     assert cmd_filter_id(0x00, 0, 0x123) == b"F00000000123\r"
-    assert cmd_filter_mask(0x0E, 1, 0x1FFF_FFFF) == b"fE11FFFFFFF\r"
+    # f + 0E + 1 + 1FFFFFFF  (0x1FFFFFFF = eight hex digits)
+    assert cmd_filter_mask(0x0E, 1, 0x1FFF_FFFF) == b"f0E11FFFFFFF\r"
     with pytest.raises(ValueError):
         cmd_filter_id(0x100, 0, 0)  # index > 2 hex
     with pytest.raises(ValueError):
@@ -141,8 +142,10 @@ def test_gateway_on_off_with_rule():
 
 def test_gateway_filters():
     # gF + c + ii + value(8 hex); gf = mask; gS = enable; gR = disable
+    # gF + 1 + 03 + 00000456
     assert cmd_gw_filter_id(1, 0x03, 0x456) == b"gF10300000456\r"
-    assert cmd_gw_filter_mask(2, 0x0F, 0x7FF) == b"gf20F00007FF\r"
+    # gf + 2 + 0F + 000007FF
+    assert cmd_gw_filter_mask(2, 0x0F, 0x7FF) == b"gf20F000007FF\r"
     assert cmd_gw_filter_enable(1, 0x03, 0) == b"gS1030\r"
     assert cmd_gw_filter_disable(2, 0x0F) == b"gR20F\r"
 
@@ -171,7 +174,7 @@ def test_send_classic_11bit():
 
 def test_send_classic_11bit_empty():
     f = CanFrame(channel=2, frame_id=0x000, data=b"")
-    assert cmd_send(f) == b"t2000 0\r".replace(b" ", b"")
+    assert cmd_send(f) == b"t20000\r"
 
 
 def test_send_classic_29bit():
