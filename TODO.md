@@ -161,7 +161,14 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
 - [x] P5.4 [M] dbc_signal_view + signal_decode over trace rows
       — DONE: dbc_message tool (full signal index) + dbc_decode_rows
       tool (per-row decode, null when not decodable)
-- [ ] P5.5 [M] CRC templates: Tank 500, Haval F7 (id 0x137), byte 44/45 counters
+- [x] P5.5 [M] CRC templates: Tank 500, Haval F7 (id 0x137), byte 44/45 counters
+      — DONE: canhacker/crc.py (SAE J1850 CRC-8 poly 0x1D init FF
+      xor-out FF; check 0x4B verified vs RevEng catalogue; Tank500/
+      HavalF7 = family aliases per changelog 0.10.15); counter_crc_check
+      for the 44/45 pair; dbc_crc_template tool (counter+trailing
+      modes). NOTE: Ghidra refused to import CBA EXE this session, so
+      the exact CBA Tank-500 variant is inferred from the changelog,
+      not RE-confirmed; re-check if a reference frame appears.
 - [ ] P5.6 [M] Fixture DBCs covering changelog quirks (float factors, neg factor min/max)
       — partial: tests/fixtures/vw_mqb_2010.dbc (clean MQB, strict) +
       GolfMK4 as the loose-mode/overlap quirk case; neg-factor and

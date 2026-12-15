@@ -652,6 +652,47 @@ def test_firmware_list_tool_missing_directory(tmp_path):
     assert envelope["count"] == 0
 
 
+# -------------------------------------------------- crc templates (P5.5)
+
+
+def test_dbc_crc_template_trailing_mode():
+    server = build_server(mock_state())
+    body = bytes(range(8))
+    crc = 0x4B if body == b"123456789" else None
+    from canhacker.crc import sae_j1850_crc8
+    good = body.hex().upper() + f"{sae_j1850_crc8(body):02X}"
+    envelope = call(server, "dbc_crc_template", data_hex=good,
+                    template="tank500")
+    assert envelope["ok"] is True
+    assert envelope["match"] is True
+    assert envelope["mode"] == "trailing"
+    broken = body.hex().upper() + \
+        f"{(sae_j1850_crc8(body) ^ 0xFF):02X}"
+    envelope2 = call(server, "dbc_crc_template", data_hex=broken,
+                     template="haval_f7")
+    assert envelope2["match"] is False
+
+
+def test_dbc_crc_template_counter_mode():
+    server = build_server(mock_state())
+    from canhacker.crc import sae_j1850_crc8
+    body = bytes(range(45))               # counter at 44 included
+    data = body + bytes([sae_j1850_crc8(body)])
+    envelope = call(server, "dbc_crc_template",
+                    data_hex=data.hex().upper())
+    assert envelope["ok"] is True
+    assert envelope["mode"] == "counter"
+    assert envelope["match"] is True
+
+
+def test_dbc_crc_template_rejects_unknown_template():
+    server = build_server(mock_state())
+    envelope = call(server, "dbc_crc_template", data_hex="0102",
+                    template="magic")
+    assert envelope["ok"] is False
+    assert "template" in envelope["error"]
+
+
 # ---------------------------------------------------------------- traces
 
 def test_trace_read_paging():
@@ -748,7 +789,7 @@ def test_server_lists_all_tools():
         "firmware_list",
         "trace_read", "trace_query", "trace_write",
         "dbc_load", "dbc_unload", "dbc_list", "dbc_message",
-        "dbc_decode", "dbc_decode_rows",
+        "dbc_decode", "dbc_decode_rows", "dbc_crc_template",
     }
     assert expected <= names
 

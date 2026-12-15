@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from .crc import counter_crc_check, template_crc
 from .dbc import DbcDatabase, DbcError, MessageInfo
 from .harness import (
     ServerState,
@@ -100,3 +101,37 @@ def register_dbc_tools(server: "MCPServer",
             "decoded": db.decode_row(row),
         } for row in rows]
         return {"rows": decoded_rows, "count": len(decoded_rows)}
+
+    @server.tool()
+    @guard
+    def dbc_crc_template(data_hex: str, template: str = "sae_j1850",
+                         counter_index: int = 44,
+                         crc_index: int = 45) -> dict:
+        """CRC template check (P5.5): Tank 500 / Haval F7 / 44-45.
+
+        ``template``: sae_j1850 / tank500 / haval_f7 (Tank 500 and
+        Haval F7 are the SAE J1850 CRC-8 family in CarBUSAnalyzer,
+        changelog 0.10.15). Two modes:
+        - counter mode (payload longer than ``crc_index``):
+          data[crc_index] must equal the CRC over data[:crc_index]
+          (the counter byte at ``counter_index`` joins the input);
+        - trailing mode (short payloads): the last byte must equal
+          the CRC over the preceding bytes.
+        Returns ``{"match", "expected", "actual", "mode"}``.
+        """
+        data = bytes.fromhex(data_hex)
+        template_crc(template, b"")     # validates the template name
+        if len(data) > crc_index:
+            match, expected, actual = counter_crc_check(
+                data, counter_index=counter_index, crc_index=crc_index)
+            mode = "counter"
+        else:
+            if len(data) < 2:
+                raise ValueError(
+                    "crc template needs at least 2 bytes (data + crc)")
+            expected = template_crc(template, data[:-1])
+            actual = data[-1]
+            match = expected == actual
+            mode = "trailing"
+        return {"match": match, "expected": expected,
+                "actual": actual, "mode": mode}
