@@ -13,6 +13,7 @@ from typing import Any, Callable, Optional
 from .analyzer import AggregatedMessage
 from .device import DeviceError, DeviceSession
 from .dbc import DbcError, DbcRegistry, MessageInfo, SignalInfo
+from .filters import FilterSet
 from .models import CanFrame, DeviceIdentity
 from .transport import SerialTransport, TransportError
 from .traces import TraceHeader, TraceRow
@@ -30,6 +31,7 @@ class ServerState:
         self.session: Optional[DeviceSession] = None
         self.port: Optional[str] = None
         self.dbc = DbcRegistry()
+        self.filters = FilterSet()
 
     def make_session(self, port: str) -> DeviceSession:
         return self._session_factory(port)

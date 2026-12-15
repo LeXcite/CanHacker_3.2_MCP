@@ -15,6 +15,7 @@ from mcp.server.mcpserver import MCPServer
 from .harness import ServerState
 from .tools_dbc import register_dbc_tools
 from .tools_device import register_device_tools
+from .tools_filters import register_filters_tools
 from .tools_traces import register_trace_tools
 
 _INSTRUCTIONS = """\
@@ -44,6 +45,7 @@ def build_server(state: Optional[ServerState] = None) -> MCPServer:
         instructions=_INSTRUCTIONS,
     )
     register_device_tools(server, state)
+    register_filters_tools(server, state)
     register_trace_tools(server, state)
     register_dbc_tools(server, state)
     return server

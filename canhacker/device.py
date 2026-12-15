@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import time
 from enum import Enum
-from typing import Optional, Union
+from typing import Iterable, Optional, Union
 
 from . import protocol
 from .analyzer import BusStats
@@ -278,6 +278,18 @@ class DeviceSession:
                 self._stats.record_rx(parsed.frame)
                 return parsed.frame
             # acks / unknown noise: skip and keep waiting
+
+    def fire_commands(self, commands: Iterable[bytes],
+                      timeout: float = 0.02) -> None:
+        """Send fire-and-forget commands (filter/gateway programming).
+
+        Short grace per command: the firmware answers neither F/f/FR
+        nor G/gF (probes 19-20), so the drain window only catches RX
+        noise and stray spec-compliant acks.
+        """
+        self._require_identified()
+        for command in commands:
+            self._fire(command, timeout=timeout)
 
     # --------------------------------------------------------- internal
 

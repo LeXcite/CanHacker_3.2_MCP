@@ -200,30 +200,38 @@ def register_device_tools(server: "MCPServer",
         """Collect received frames for ``duration`` seconds.
 
         A ring buffer keeps the most recent ``max_frames`` frames
-        (default 10000); evictions are counted in ``dropped``. The
-        payload carries per-channel frame counts, measured rates, and
-        bus-load estimates (when a channel speed was configured).
-        With ``aggregate`` the frames are also folded into unique
-        messages with a per-byte changed mask. With ``save_as`` the
-        kept frames are written as a TEXT v3 trace file.
+        (default 10000); evictions are counted in ``dropped``. Frames
+        rejected by the channel filters (filter_configure) are counted
+        in ``filtered_out``. The payload carries per-channel frame
+        counts, measured rates, and bus-load estimates (when a
+        channel speed was configured). With ``aggregate`` the frames
+        are also folded into unique messages with a per-byte changed
+        mask. With ``save_as`` the kept frames are written as a TEXT
+        v3 trace file.
         """
         session = state.require_session()
         capacity = (max_frames if max_frames is not None
                     else _DEFAULT_CAPACITY)
         buffer = CaptureBuffer(capacity=capacity)
         aggregator = MessageAggregator()
+        filtered_out = 0
         deadline = time.monotonic() + duration
         while time.monotonic() < deadline:
             remaining = max(_POLL, deadline - time.monotonic())
             frame = session.receive(timeout=min(_POLL, remaining))
-            if frame is not None:
+            if frame is None:
+                continue
+            if state.filters.accepts(frame.channel, frame.frame_id):
                 buffer.add(frame)
                 aggregator.update(frame)
+            else:
+                filtered_out += 1
         frames = buffer.frames()
         payload: dict = {
             "frames": [frame_dict(frame) for frame in frames],
             "count": len(frames),
             "dropped": buffer.dropped,
+            "filtered_out": filtered_out,
             "channels": _channel_report(session, buffer),
         }
         if aggregate:

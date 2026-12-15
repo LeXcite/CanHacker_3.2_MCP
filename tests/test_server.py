@@ -323,6 +323,75 @@ def test_bus_stats_before_connect_fails():
     assert "device_connect" in envelope["error"]
 
 
+# ------------------------------------------------------- filters (P3.2)
+
+
+def test_filter_configure_and_capture_filters_frames():
+    extra = {b"C1\r": _rx((0x123, b"\x00", 0), (0x456, b"\x00", 10))
+             + b"\r"}
+    state = mock_state(extra)
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "channel_open", channel=1)
+    call(server, "channel_close", channel=1)
+
+    configured = call(server, "filter_configure", channel=1,
+                      hw=[{"id": 0x123, "mask": 0x7FF}])
+    assert configured["ok"] is True
+    assert configured["filter"]["hw"] == [{"id": 291, "mask": 2047}]
+
+    envelope = call(server, "capture", duration=0.2)
+    assert envelope["ok"] is True
+    assert envelope["count"] == 1
+    assert envelope["frames"][0]["frame_id"] == 0x123
+    assert envelope["filtered_out"] == 1
+
+
+def test_filters_status_and_json_roundtrip(tmp_path):
+    state = mock_state()
+    server = build_server(state)
+    call(server, "filter_configure", channel=2, ranges=[[0x100, 0x1FF]])
+    status = call(server, "filters_status")
+    assert status["ok"] is True
+    assert status["filters"]["2"]["ranges"] == [[256, 511, False]]
+    assert status["filters"]["1"]["hw"] == []
+
+    path = str(tmp_path / "filters.json")
+    saved = call(server, "filter_save", path=path)
+    assert saved["ok"] is True
+
+    server2 = build_server(mock_state())
+    loaded = call(server2, "filter_load", path=path)
+    assert loaded["ok"] is True
+    assert loaded["filters"]["2"] == status["filters"]["2"]
+
+
+def test_filter_configure_clear_resets_channel():
+    state = mock_state()
+    server = build_server(state)
+    call(server, "filter_configure", channel=1,
+         exclude_ranges=[[0x100, 0x200]])
+    call(server, "filter_configure", channel=1, clear=True)
+    status = call(server, "filters_status")
+    assert status["filters"]["1"] == {"hw": [], "ranges": [],
+                                      "exclude_ranges": []}
+
+
+def test_filter_configure_programs_device():
+    from canhacker.transport import MockTransport
+    transport = MockTransport(handler=identity_handler())
+    state = ServerState(
+        session_factory=lambda port: DeviceSession(transport))
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    envelope = call(server, "filter_configure", channel=1,
+                    hw=[{"id": 0x123, "mask": 0x7FF}])
+    assert envelope["ok"] is True
+    assert envelope["device_commands"] == 2
+    assert b"F00000000123\r" in transport.writes
+    assert b"f000000007FF\r" in transport.writes
+
+
 # ---------------------------------------------------------------- traces
 
 def test_trace_read_paging():
@@ -408,6 +477,8 @@ def test_server_lists_all_tools():
         "device_connect", "device_disconnect", "device_status",
         "channel_configure", "channel_open", "channel_close",
         "can_send", "can_receive", "capture", "bus_stats",
+        "filter_configure", "filters_status", "filter_save",
+        "filter_load",
         "trace_read", "trace_query", "trace_write",
         "dbc_load", "dbc_unload", "dbc_list", "dbc_message",
         "dbc_decode", "dbc_decode_rows",
