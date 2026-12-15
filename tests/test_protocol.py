@@ -17,10 +17,12 @@ from canhacker.protocol import (
     cmd_gw_filter_id,
     cmd_gw_filter_mask,
     cmd_hardware_id,
+    cmd_label,
     cmd_listen,
     cmd_listen_fd,
     cmd_open,
     cmd_open_fd,
+    cmd_pass,
     cmd_serial,
     cmd_send,
     cmd_set_fd_speed,
@@ -39,6 +41,12 @@ def test_identity_commands():
     assert cmd_version() == b"V\r"
     assert cmd_serial() == b"VS\r"
     assert cmd_hardware_id() == b"VH\r"
+
+
+def test_registration_commands():
+    # probe-discovered (not in the 2021-12 spec): L -> label, P -> pass
+    assert cmd_label() == b"L\r"
+    assert cmd_pass() == b"P\r"
 
 
 # -------------------------------------------------------------- speeds

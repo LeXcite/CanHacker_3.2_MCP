@@ -1,0 +1,241 @@
+"""Tests for canhacker.device -- session state machine over transport.
+
+Covers: connect/identify, the post-open config latch rule, channel
+states, send/receive with interleaved RX frames, registration reads.
+"""
+import pytest
+
+from canhacker.device import (
+    ChannelState,
+    DeviceError,
+    DeviceSession,
+    DeviceState,
+    DeviceTimeout,
+)
+from canhacker.models import CanFrame
+from canhacker.transport import MockTransport
+
+ID = {
+    b"V\r": b"VB_2020_11_10r\r",
+    b"VS\r": b"S0000000000000E89\r",
+    b"VH\r": b"H01\r",
+    b"L\r": b"pipvisicom_work\r",
+    b"P\r": b"AR09xF3ZoP\r",
+}
+
+
+def identity_handler(extra: dict | None = None,
+                     default: bytes | None = b"\r"):
+    """Handler answering identity commands; `extra`/`default` override."""
+    table = dict(ID)
+    if extra:
+        table.update(extra)
+
+    def handler(request: bytes) -> bytes | None:
+        for prefix, response in table.items():
+            if request.startswith(prefix):
+                return response
+        return default
+
+    return handler
+
+
+def connected_session(handler=None, extra: dict | None = None) -> DeviceSession:
+    if handler is None:
+        handler = identity_handler(extra=extra)
+    session = DeviceSession(MockTransport(handler=handler))
+    session.connect(timeout=0.5)
+    return session
+
+
+# ------------------------------------------------------------- connect
+
+def test_connect_reads_identity():
+    t = MockTransport(handler=identity_handler())
+    s = DeviceSession(t)
+    ident = s.connect(timeout=0.5)
+    assert ident.firmware_version == "VB_2020_11_10r"
+    assert ident.serial_number == "0000000000000E89"
+    assert ident.hardware is not None
+    assert ident.hardware.family == 1
+    assert ident.hardware.can_fd is False
+    assert s.state == DeviceState.IDENTIFIED
+    assert t.writes[:3] == [b"V\r", b"VS\r", b"VH\r"]
+    s.close()
+    assert s.state == DeviceState.DISCONNECTED
+    assert not t.is_open
+
+
+def test_connect_without_version_fails():
+    # device answers only acks -- no version string
+    t = MockTransport(handler=lambda request: b"\r")
+    s = DeviceSession(t)
+    with pytest.raises(DeviceError):
+        s.connect(timeout=0.3)
+    assert s.state == DeviceState.DISCONNECTED
+    assert not t.is_open  # rolled back
+
+
+def test_connect_with_silent_serial_fails():
+    def handler(request: bytes):
+        if request.startswith(b"V\r"):
+            return ID[b"V\r"]
+        return b""  # VS/VH silent (latched-device pattern)
+
+    s = DeviceSession(MockTransport(handler=handler))
+    with pytest.raises(DeviceTimeout):
+        s.connect(timeout=0.3)
+    assert s.state == DeviceState.DISCONNECTED
+
+
+def test_operations_before_connect_fail():
+    s = DeviceSession(MockTransport(handler=identity_handler()))
+    with pytest.raises(DeviceError):
+        s.set_speed(1, 10)
+    with pytest.raises(DeviceError):
+        s.send(CanFrame(channel=1, frame_id=0x100))
+
+
+# ------------------------------------------------------- channel state
+
+def test_channel_states_and_latch_rule():
+    s = connected_session()
+    assert s.channel_state(1) == ChannelState.CLOSED
+
+    s.set_speed(1, 10)  # 500k before open: ok
+    s.open_channel(1)
+    assert s.channel_state(1) == ChannelState.OPEN
+
+    # spec latch rule: after O the device ignores config commands
+    with pytest.raises(DeviceError):
+        s.set_speed(1, 8)
+    with pytest.raises(DeviceError):
+        s.open_channel(1)  # already open
+
+    s.close_channel(1)
+    assert s.channel_state(1) == ChannelState.CLOSED
+    s.set_speed(1, 8)  # ok again after close
+
+    s.listen_channel(2)
+    assert s.channel_state(2) == ChannelState.LISTEN
+    with pytest.raises(DeviceError):
+        s.set_speed(2, 8)
+    s.close()
+
+
+def test_open_channel_wire_bytes():
+    t = MockTransport(handler=identity_handler())
+    s = DeviceSession(t)
+    s.connect(timeout=0.5)
+    s.open_channel(1)
+    assert b"O10\r" in t.writes
+    s.listen_channel(2)
+    assert b"L2\r" in t.writes
+    s.close_channel(1)
+    assert b"C1\r" in t.writes
+    s.close()
+
+
+def test_set_speed_wire_bytes():
+    t = MockTransport(handler=identity_handler())
+    s = DeviceSession(t)
+    s.connect(timeout=0.5)
+    s.set_speed(1, 10)
+    assert b"S1A\r" in t.writes
+    s.set_speed(2, 7)
+    assert b"S27\r" in t.writes
+    s.close()
+
+
+# ---------------------------------------------------------------- send
+
+def test_send_frame():
+    s = connected_session()
+    s.open_channel(1)
+    s.send(CanFrame(channel=1, frame_id=0x123, data=b"\x01\x02"),
+           timeout=0.5)
+    s.close()
+
+
+def test_send_on_closed_channel_fails():
+    s = connected_session()
+    with pytest.raises(DeviceError):
+        s.send(CanFrame(channel=1, frame_id=0x123), timeout=0.5)
+    s.close()
+
+
+def test_send_to_silent_device_times_out():
+    # identity + config answer, tX silent (probes 15-18 pattern)
+    def handler(request: bytes):
+        if request in ID:
+            return ID[request]
+        if request.startswith(b"t"):
+            return None  # silent TX
+        return b"\r"
+
+    s = connected_session(handler=handler)
+    s.open_channel(1)
+    with pytest.raises(DeviceTimeout):
+        s.send(CanFrame(channel=1, frame_id=0x123, data=b"\x01\x02"),
+               timeout=0.3)
+    s.close()
+
+
+# ------------------------------------------------------------- receive
+
+def test_receive_returns_interleaved_frame():
+    # close_channel(1) triggers a frame + ack in one chunk: the session
+    # must queue the frame and return on the ack.
+    s = connected_session(extra={b"C1\r": b"t11231000042\r\r"})
+    s.open_channel(1)
+    s.close_channel(1)
+    frame = s.receive(timeout=0.3)
+    assert frame is not None
+    assert frame.channel == 1
+    assert frame.frame_id == 0x123
+    assert frame.data == b"\x00"
+    assert frame.timestamp_ms == 42
+    s.close()
+
+
+def test_receive_returns_none_on_silence():
+    s = connected_session()
+    assert s.receive(timeout=0.2) is None
+    s.close()
+
+
+def test_receive_multiple_frames_in_order():
+    s = connected_session(extra={
+        b"C1\r": b"t11231000042\rt1456200000043\r\r",
+    })
+    s.open_channel(1)
+    s.close_channel(1)
+    first = s.receive(timeout=0.3)
+    second = s.receive(timeout=0.3)
+    assert first is not None and first.frame_id == 0x123
+    assert second is not None and second.frame_id == 0x456
+    assert second.timestamp_ms == 43
+    s.close()
+
+
+# -------------------------------------------------------- registration
+
+def test_read_registration():
+    s = connected_session()
+    label, key = s.read_registration()
+    assert label == "pipvisicom_work"
+    assert key == "AR09xF3ZoP"
+    s.close()
+
+
+def test_read_registration_tolerates_silence():
+    def handler(request: bytes):
+        if request in (b"V\r", b"VS\r", b"VH\r"):
+            return ID[request]
+        return b""  # L/P silent
+
+    s = connected_session(handler=handler)
+    label, key = s.read_registration()
+    assert label is None
+    assert key is None
+    s.close()

@@ -85,6 +85,17 @@ def cmd_hardware_id() -> bytes:
     return _crlf("VH")
 
 
+def cmd_label() -> bytes:
+    """``L`` -- registration label (device-side; probe-discovered, NOT
+    in the 2021-12 spec: probes 8-18 answer ``pipvisicom_work``)."""
+    return _crlf("L")
+
+
+def cmd_pass() -> bytes:
+    """``P`` -- registration pass/key (device-side; probe-discovered)."""
+    return _crlf("P")
+
+
 # ------------------------------------------------------------- speeds
 
 def cmd_set_speed(channel: int, index: int) -> bytes:

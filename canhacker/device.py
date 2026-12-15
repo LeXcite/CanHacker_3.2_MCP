@@ -1,0 +1,320 @@
+"""Device session: state machine over the transport + text codec.
+
+States: DISCONNECTED -> CONNECTED (port open) -> IDENTIFIED (V/VS/VH
+read). Per-channel states: CLOSED -> OPEN/LISTEN. The device enforces a
+latch rule (spec: "после применения данной команды любые настроечные
+команды игнорируются" after O/L) -- the session mirrors it so a config
+command sent after open fails fast instead of being silently dropped.
+
+Response handling: RX frames may interleave with acks; they are queued
+for :meth:`DeviceSession.receive`. This firmware may answer ``Y`` on
+state-toggle commands (probes 8/9) instead of the spec's lone CR, so
+both count as success acks.
+"""
+from __future__ import annotations
+
+import time
+from enum import Enum
+from typing import Optional, Union
+
+from . import protocol
+from .models import CanFrame, DeviceIdentity
+from .parser import ParsedResponse, ResponseKind, parse_response
+from .transport import Transport, TransportError
+
+_POLL = 0.005        # poll interval while waiting for response lines
+_IDLE_FLUSH = 0.08   # quiet period: unterminated burst = complete line
+_READ_CHUNK = 0.05   # per-read deadline handed to the transport
+
+
+class DeviceState(Enum):
+    DISCONNECTED = "disconnected"
+    CONNECTED = "connected"
+    IDENTIFIED = "identified"
+
+
+class ChannelState(Enum):
+    CLOSED = "closed"
+    OPEN = "open"
+    LISTEN = "listen"
+
+
+class DeviceError(Exception):
+    """Device session failure (bad state, transport death, bad answer)."""
+
+
+class DeviceTimeout(DeviceError):
+    """No expected response line within the deadline."""
+
+
+def _split_first_line(buffer: bytes) -> tuple[Optional[bytes], bytes]:
+    """Split at the first CR or LF. Returns (line, rest) or (None, buf)."""
+    for index, byte in enumerate(buffer):
+        if byte in (0x0D, 0x0A):
+            return buffer[:index], buffer[index + 1:]
+    return None, buffer
+
+
+class DeviceSession:
+    """One device, one transport, line-oriented protocol."""
+
+    def __init__(self, transport: Transport) -> None:
+        self._transport = transport
+        self._state = DeviceState.DISCONNECTED
+        self._identity: Optional[DeviceIdentity] = None
+        self._channels: dict[int, ChannelState] = {
+            1: ChannelState.CLOSED,
+            2: ChannelState.CLOSED,
+        }
+        self._buffer = b""
+        self._rx: list[CanFrame] = []
+
+    # ------------------------------------------------------ properties
+
+    @property
+    def state(self) -> DeviceState:
+        return self._state
+
+    @property
+    def identity(self) -> Optional[DeviceIdentity]:
+        return self._identity
+
+    def channel_state(self, channel: int) -> ChannelState:
+        return self._channels[channel]
+
+    # --------------------------------------------------------- connect
+
+    def connect(self, timeout: float = 2.0) -> DeviceIdentity:
+        """Open the transport and read V/VS/VH; roll back on failure."""
+        self._transport.open()
+        self._state = DeviceState.CONNECTED
+        try:
+            version = self._request(protocol.cmd_version(),
+                                    expect=ResponseKind.VERSION,
+                                    timeout=timeout)
+            serial_number = self._request(protocol.cmd_serial(),
+                                          expect=ResponseKind.SERIAL,
+                                          timeout=timeout)
+            hardware = self._request(protocol.cmd_hardware_id(),
+                                     expect=ResponseKind.HARDWARE,
+                                     timeout=timeout)
+        except (DeviceError, TransportError):
+            try:
+                self._transport.close()
+            except TransportError:
+                pass
+            self._state = DeviceState.DISCONNECTED
+            raise
+        assert version.text is not None
+        assert serial_number.text is not None
+        assert hardware.hardware is not None
+        self._identity = DeviceIdentity(
+            firmware_version=version.text,
+            serial_number=serial_number.text,
+            hardware=hardware.hardware,
+        )
+        self._state = DeviceState.IDENTIFIED
+        return self._identity
+
+    def read_registration(self) -> tuple[Optional[str], Optional[str]]:
+        """Read the device-side registration label/pass (L/P commands).
+
+        Probe-discovered commands (not in the 2021-12 spec). Silence is
+        tolerated: each missing value comes back as None.
+        """
+        self._require_identified()
+        return (self._try_text(protocol.cmd_label()),
+                self._try_text(protocol.cmd_pass()))
+
+    def close(self) -> None:
+        """Close the transport and reset all state."""
+        self._transport.close()
+        self._state = DeviceState.DISCONNECTED
+        self._identity = None
+        self._channels = {1: ChannelState.CLOSED, 2: ChannelState.CLOSED}
+        self._buffer = b""
+        self._rx.clear()
+
+    # -------------------------------------------------------- channels
+
+    def set_speed(self, channel: int, index: int,
+                  timeout: float = 1.0) -> None:
+        """Classic CAN speed by index (0..D); must precede open."""
+        self._require_identified()
+        self._config(protocol.cmd_set_speed(channel, index),
+                     channel=channel, timeout=timeout)
+
+    def set_fd_speed(self, channel: int, index: int,
+                     timeout: float = 1.0) -> None:
+        """CAN-FD speed by index (0..5); must precede open."""
+        self._require_identified()
+        self._config(protocol.cmd_set_fd_speed(channel, index),
+                     channel=channel, timeout=timeout)
+
+    def set_terminator(self, channel: int, on: bool,
+                       timeout: float = 1.0) -> None:
+        """Termination resistor on/off; must precede open."""
+        self._require_identified()
+        self._config(protocol.cmd_terminator(channel, on),
+                     channel=channel, timeout=timeout)
+
+    def open_channel(self, channel: int, *, listen: bool = False,
+                     timeout: float = 1.0) -> None:
+        """Open a channel (normal or listen-only)."""
+        self._require_identified()
+        self._require_channel_closed(channel)
+        self._config(protocol.cmd_open(channel, listen=listen),
+                     channel=None, timeout=timeout)
+        self._channels[channel] = (ChannelState.LISTEN if listen
+                                   else ChannelState.OPEN)
+
+    def listen_channel(self, channel: int, timeout: float = 1.0) -> None:
+        """Open a channel in listen (silent) mode via L."""
+        self._require_identified()
+        self._require_channel_closed(channel)
+        self._config(protocol.cmd_listen(channel),
+                     channel=None, timeout=timeout)
+        self._channels[channel] = ChannelState.LISTEN
+
+    def close_channel(self, channel: int, timeout: float = 1.0) -> None:
+        """Close a channel; config commands work again afterwards."""
+        self._require_identified()
+        self._request(protocol.cmd_close(channel),
+                      expect=(ResponseKind.OK, ResponseKind.YES),
+                      timeout=timeout)
+        self._channels[channel] = ChannelState.CLOSED
+
+    # ------------------------------------------------------------ data
+
+    def send(self, frame: CanFrame, timeout: float = 1.0) -> None:
+        """Transmit one frame; the channel must be open."""
+        self._require_identified()
+        if self._channels[frame.channel] == ChannelState.CLOSED:
+            raise DeviceError(
+                f"channel {frame.channel} is closed -- open it first")
+        self._request(protocol.cmd_send(frame),
+                      expect=(ResponseKind.OK, ResponseKind.YES),
+                      timeout=timeout)
+
+    def receive(self, timeout: float = 1.0) -> Optional[CanFrame]:
+        """Return the next received frame, or None on timeout.
+
+        Frames queued by earlier commands (RX lines seen while waiting
+        for an ack) are returned first.
+        """
+        self._require_identified()
+        if self._rx:
+            return self._rx.pop(0)
+        deadline = time.monotonic() + timeout
+        while True:
+            line = self._next_line(deadline)
+            if line is None:
+                return None
+            parsed = parse_response(line)
+            if parsed.kind == ResponseKind.RX_FRAME:
+                assert parsed.frame is not None
+                return parsed.frame
+            # acks / unknown noise: skip and keep waiting
+
+    # --------------------------------------------------------- internal
+
+    def _require_connected(self) -> None:
+        if self._state == DeviceState.DISCONNECTED:
+            raise DeviceError("session is not connected")
+
+    def _require_identified(self) -> None:
+        if self._state != DeviceState.IDENTIFIED:
+            raise DeviceError("device is not identified -- connect() first")
+
+    def _require_channel_closed(self, channel: int) -> None:
+        state = self._channels[channel]
+        if state != ChannelState.CLOSED:
+            raise DeviceError(f"channel {channel} is already {state.value}")
+
+    def _config(self, command: bytes, channel: Optional[int],
+                timeout: float) -> None:
+        """Send a configuration command, enforcing the latch rule.
+
+        After O/L the device ignores config commands (spec); sending one
+        anyway would fail silently, so the session rejects it up front.
+        """
+        if channel is not None:
+            state = self._channels[channel]
+            if state != ChannelState.CLOSED:
+                raise DeviceError(
+                    f"channel {channel} is {state.value}: the device "
+                    "ignores config commands after O/L (latch rule)")
+        self._request(command,
+                      expect=(ResponseKind.OK, ResponseKind.YES),
+                      timeout=timeout)
+
+    def _try_text(self, command: bytes, timeout: float = 1.0) -> Optional[str]:
+        """Read a free-text answer (L/P); None when the device is silent."""
+        try:
+            answer = self._request(command,
+                                   expect=(ResponseKind.UNKNOWN,),
+                                   timeout=timeout)
+        except DeviceTimeout:
+            return None
+        return answer.text
+
+    def _request(self, command: bytes, *,
+                 expect: Union[ResponseKind, tuple[ResponseKind, ...]],
+                 timeout: float) -> ParsedResponse:
+        """Send one command; wait for a line of an expected kind.
+
+        RX frames seen on the way are queued for receive(); other lines
+        (acks, unknown text) are skipped.
+        """
+        self._require_connected()
+        self._transport.write(command)
+        deadline = time.monotonic() + timeout
+        while True:
+            line = self._next_line(deadline)
+            if line is None:
+                kinds = (expect if isinstance(expect, tuple)
+                         else (expect,))
+                pretty = "/".join(kind.value for kind in kinds)
+                raise DeviceTimeout(
+                    f"no {pretty} response within {timeout}s")
+            parsed = parse_response(line)
+            if parsed.kind == ResponseKind.RX_FRAME:
+                assert parsed.frame is not None
+                self._rx.append(parsed.frame)
+                continue
+            kinds = expect if isinstance(expect, tuple) else (expect,)
+            if parsed.kind in kinds:
+                return parsed
+
+    def _next_line(self, deadline: float) -> Optional[bytes]:
+        """Return the next complete line from the buffer/transport.
+
+        Line terminators: CR or LF. An unterminated burst is flushed
+        after a quiet period -- this firmware answers V without CRLF
+        (probe18 quirk) -- and once more at the deadline.
+        """
+        last_byte_at: Optional[float] = None
+        while True:
+            line, rest = _split_first_line(self._buffer)
+            if line is not None:
+                self._buffer = rest
+                return line
+            now = time.monotonic()
+            if (self._buffer and last_byte_at is not None
+                    and now - last_byte_at >= _IDLE_FLUSH):
+                line, self._buffer = self._buffer, b""
+                return line
+            if now >= deadline:
+                if self._buffer:
+                    line, self._buffer = self._buffer, b""
+                    return line
+                return None
+            try:
+                chunk = self._transport.read(_READ_CHUNK)
+            except TransportError as error:
+                raise DeviceError(f"transport died: {error}") from error
+            if chunk:
+                self._buffer += chunk
+                last_byte_at = time.monotonic()
+            else:
+                time.sleep(_POLL)
