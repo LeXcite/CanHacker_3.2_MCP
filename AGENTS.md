@@ -235,20 +235,22 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   - cantools 46 API gotchas: `Database.messages` (no `.db`);
     `Message.is_multiplexed` is True for EVERY message (unreliable) —
     count via `Signal.is_multiplexer` instead; `load_file(strict=)`.
-- **Package status (v0.1.0, 153 tests, 95% cov, 10 commits
-  `f810e7e..848964e` + docs/spikes; live E2E accepted via MCP):**
+- **Package status (v0.1.0, 177 tests, 93% cov, 12 commits
+  `f810e7e..a376f27` + docs/spikes; live E2E accepted via MCP):**
   `canhacker/models.py` (frozen pydantic domain models),
   `protocol.py` (command builders per 2021-12 spec + probe-discovered
   L/P), `parser.py` (ParsedResponse/ResponseKind + RX line parser),
   `transport.py` (Transport protocol, MockTransport, SerialTransport
   with COM8-death reopen), `device.py` (DeviceSession state machine,
   latch rule, ack/fire-and-forget split per probes 19-20, RX
-  interleaving), `traces.py` (TEXT v2/v3 reader/writer,
-  byte-stable golden round-trips, `.cmt`, filter_rows,
-  frames_to_trace), `dbc.py` (DbcRegistry + decode service over
-  cantools 46), `harness.py` (ServerState, ok/fail envelope,
-  serializers), `tools_device.py`/`tools_traces.py`/`tools_dbc.py`
-  (18 MCP tools), `server.py` + `__main__.py` (stdio entry,
+  interleaving), `analyzer.py` (CaptureBuffer ring, MessageAggregator
+  changed-byte mask, BusStats + rate/load helpers), `traces.py` (TEXT
+  v2/v3 reader/writer, byte-stable golden round-trips, `.cmt`,
+  filter_rows, frames_to_trace), `dbc.py` (DbcRegistry + decode
+  service over cantools 46), `harness.py` (ServerState, ok/fail
+  envelope, serializers), `tools_device.py`/`tools_traces.py`/
+  `tools_dbc.py` (19 MCP tools incl. capture aggregate + bus_stats),
+  `server.py` + `__main__.py` (stdio entry,
   `python -m canhacker` / console script `canhacker`).
   TDD evidence: `docs/releases/0.1.0/tdd.md`. OpenCode registration:
   repo-root `opencode.json` (local MCP). Stdio smoke:

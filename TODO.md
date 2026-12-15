@@ -77,12 +77,21 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
 
 ## Phase 3 — Analyzer Core
 
-- [ ] P3.1 [M] RX capture engine: ring buffer, channel demux, flag decode
+- [x] P3.1 [M] RX capture engine: ring buffer, channel demux, flag decode
+      — DONE: canhacker/analyzer.py CaptureBuffer (drop-oldest,
+      per-channel demux views); capture tool now rings into it and
+      reports dropped + per-channel rate/bus-load
 - [ ] P3.2 [M] HW filter (ID+mask) + range filters with exclusion
-- [ ] P3.3 [M] Aggregator of unique messages + changed-byte tracking
+- [x] P3.3 [M] Aggregator of unique messages + changed-byte tracking
+      — DONE: MessageAggregator (unique by channel+id, per-byte
+      changed mask, counts, first/last ts); capture(aggregate=True)
+      returns the folded messages
 - [ ] P3.4 [M] TX engine: single frame (ext ID, RTR, ack toggle)
 - [ ] P3.5 [M] TX sequences: periodic tasks, loop/count control
-- [ ] P3.6 [M] Statistics: per-channel counters, bus load
+- [x] P3.6 [M] Statistics: per-channel counters, bus load
+      — DONE: BusStats (rx/tx/errors per channel) wired into
+      DeviceSession.send/receive + speed tracking; bus_stats tool;
+      capture reports load_percent from configured bitrate
 - [ ] P3.7 [M->D] Self-test scenario (CH1-CH2 loopback) + real-device run
 - [ ] P3.8 [M] Throughput stress test at 4000/8000 fps on mock transport
 - [ ] P3.9 [D] Capture+transmit acceptance on real device

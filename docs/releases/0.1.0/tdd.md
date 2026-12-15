@@ -37,6 +37,7 @@ first) -> GREEN -> checkpoint commit. Spikes are labelled as such
 | 7 | Trace queries + capture bridge | import error: no `filter_rows`/`frames_to_trace` | 128/128 pass | `f8f7493` |
 | 8 | MCP server (`harness.py`, `tools_*.py`, `server.py`) | collection error: no `canhacker.harness`; then 1 failure: test omitted `dbc_path` argument | 150/150 pass + stdio smoke PASS (18 tools over the wire) | `1d643cd` |
 | 9 | Ack policy (probes 19-20): `_fire` vs `_request` split in `device.py` | live `channel_open` timed out on silent `O10`; probes mapped ack policy (only S/C answer `Y`); 3 new session tests (silent open+send, terminator fire, fire consumes ack) | 153/153 pass (95% cov) + live E2E via MCP tools (connect->configure->open->send->capture->trace->dbc) all ok | `848964e` |
+| 10 | Analyzer core (P3.1/P3.3/P3.6): `analyzer.py` + capture/bus_stats wiring | collection error: no `canhacker.analyzer` (19 RED); then 1 failure: harness name clash `message_dict` (DBC vs aggregated) — renamed to `aggregated_message_dict` | 177/177 pass (93% cov) + live bus_stats/capture(aggregate) through restarted MCP server | `a376f27` |
 
 ## Test specification (human-readable guarantees)
 
@@ -71,6 +72,10 @@ first) -> GREEN -> checkpoint commit. Spikes are labelled as such
 | 27 | dbc_load/list/message/decode/decode_rows over real MQB DBC | `tests/test_server.py` | integration | PASS |
 | 28 | Live device: device_connect over COM8 returns VB_ firmware | `tests/test_server.py::test_live_device_connect` | E2E (device) | PASS |
 | 29 | Stdio wire: initialize -> tools/list (18) -> tools/call | `spikes/mcp_stdio_smoke.py` | smoke | PASS |
+| 30 | CaptureBuffer: insertion order, drop-oldest overflow + dropped count, channel demux, clear | `tests/test_analyzer.py` (4 tests) | unit | PASS |
+| 31 | MessageAggregator: unique by channel+id, changed-byte mask, counts, ts tracking, sorted messages | `tests/test_analyzer.py` (7 tests) | unit | PASS |
+| 32 | BusStats + rate/load helpers: per-channel counters, fps from device ts, bus-load % | `tests/test_analyzer.py` (8 tests) | unit | PASS |
+| 33 | Session wires stats + speed tracking; capture tool rings/aggregates/reports load; bus_stats tool | `tests/test_device_session.py` + `tests/test_server.py` (6 tests) | integration | PASS |
 
 ## Coverage (final run, cycle 8)
 
