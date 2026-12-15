@@ -54,9 +54,9 @@ def test_v2_header_parse(tmp_path):
 
 def test_device_lines():
     with_device = read_trace(ECUMASTER)
-    assert with_device.header.device_lines == ["# $LocalTime=20:42:17.420"]
+    assert with_device.header.device_lines == ("# $LocalTime=20:42:17.420",)
     without = read_trace(AUDI)
-    assert without.header.device_lines == []
+    assert without.header.device_lines == ()
 
 
 def test_missing_header_raises(tmp_path):
