@@ -9,6 +9,7 @@ Golden files (read-only user archive, copied into tests/fixtures/):
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from canhacker.traces import (
     Trace,
@@ -174,7 +175,7 @@ def test_writer_header_format(tmp_path):
 def test_row_is_immutable():
     trace = read_trace(AUDI)
     row = trace.rows[0]
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         row.channel = 2  # type: ignore[misc]
 
 

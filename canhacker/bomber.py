@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable, Optional
 
 from .models import CanFrame
 
@@ -69,7 +69,7 @@ class BomberConfig:
     dlc: int = 8
     data_hex: str = ""
     pattern: str = "zeros"
-    crc: Optional[str] = None
+    crc: str | None = None
     extended: bool = False
     #: Per-ID listen window in seconds (0 = queue-only check).
     window_s: float = 0.0
@@ -113,7 +113,7 @@ class BomberConfig:
             raise ValueError(f"window_s must be >= 0, got {self.window_s}")
 
     @property
-    def crc_function(self) -> Optional[Callable[[bytes], int]]:
+    def crc_function(self) -> Callable[[bytes], int] | None:
         return _CRC_FUNCS.get(self.crc) if self.crc else None
 
     def to_dict(self) -> dict:
@@ -160,9 +160,9 @@ def _payload(config: BomberConfig) -> bytes:
 
 
 def run_bomber(session, config: BomberConfig, *,
-               progress: Optional[Callable[[int, int], None]] = None,
-               send_timeout: Optional[float] = None,
-               stop_event: Optional["threading.Event"] = None,
+               progress: Callable[[int, int], None] | None = None,
+               send_timeout: float | None = None,
+               stop_event: threading.Event | None = None,
                ) -> BomberReport:
     """Sweep the configured range; return the report.
 

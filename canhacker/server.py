@@ -8,8 +8,6 @@ Run:  python -m canhacker
 """
 from __future__ import annotations
 
-from typing import Optional
-
 from mcp.server.mcpserver import MCPServer
 
 from .harness import ServerState
@@ -45,7 +43,7 @@ Every tool returns {"ok": true, ...} or
 """
 
 
-def build_server(state: Optional[ServerState] = None) -> MCPServer:
+def build_server(state: ServerState | None = None) -> MCPServer:
     """Build the canhacker MCP server over the given state."""
     if state is None:
         state = ServerState()

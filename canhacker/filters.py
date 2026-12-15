@@ -14,8 +14,8 @@ The whole FilterSet serializes to JSON so it can be saved to file
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable, Optional
 
 from . import protocol
 
@@ -59,7 +59,7 @@ class HwFilter:
         return {"id": self.frame_id, "mask": self.mask}
 
     @classmethod
-    def from_dict(cls, data: dict) -> "HwFilter":
+    def from_dict(cls, data: dict) -> HwFilter:
         return cls(frame_id=int(data["id"]), mask=int(data.get("mask", 0)))
 
 
@@ -84,7 +84,7 @@ class RangeFilter:
         return [self.low, self.high, self.exclude]
 
     @classmethod
-    def from_dict(cls, data: Iterable) -> "RangeFilter":
+    def from_dict(cls, data: Iterable) -> RangeFilter:
         low, high = int(data[0]), int(data[1])
         exclude = bool(data[2]) if len(data) > 2 else False
         return cls(low=low, high=high, exclude=exclude)
@@ -115,9 +115,8 @@ class ChannelFilter:
         includes = [r for r in self.ranges if not r.exclude]
         if includes and not any(r.accepts(frame_id) for r in includes):
             return False
-        if any(r.exclude and r.accepts(frame_id) for r in self.ranges_exclude):
-            return False
-        return True
+        return not any(r.exclude and r.accepts(frame_id)
+                       for r in self.ranges_exclude)
 
     def to_dict(self) -> dict:
         return {
@@ -129,7 +128,7 @@ class ChannelFilter:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "ChannelFilter":
+    def from_dict(cls, data: dict) -> ChannelFilter:
         return cls(
             hw=tuple(HwFilter.from_dict(h) for h in data.get("hw", ())),
             ranges=tuple(RangeFilter.from_dict(r)
@@ -144,7 +143,7 @@ class FilterSet:
     """Per-channel filters (1 and 2), JSON-serializable."""
 
     def __init__(self,
-                 filters: Optional[dict[int, ChannelFilter]] = None) -> None:
+                 filters: dict[int, ChannelFilter] | None = None) -> None:
         self._filters: dict[int, ChannelFilter] = {
             1: ChannelFilter(),
             2: ChannelFilter(),
@@ -176,7 +175,7 @@ class FilterSet:
                           sort_keys=True)
 
     @classmethod
-    def from_json(cls, text: str) -> "FilterSet":
+    def from_json(cls, text: str) -> FilterSet:
         data = json.loads(text)
         filters = {int(channel): ChannelFilter.from_dict(value)
                    for channel, value in data.items()}

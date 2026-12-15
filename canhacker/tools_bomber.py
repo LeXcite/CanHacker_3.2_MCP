@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import threading
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from .bomber import BomberConfig, BomberReport, run_bomber, sweep_range
 from .harness import ServerState, guard
@@ -17,7 +17,7 @@ _SWEEP_SEND_TIMEOUT = 0.02
 
 def _build_config(channel: int, id_start: int, id_end: int,
                   direction: str, step: int, dlc: int, data_hex: str,
-                  pattern: str, crc: Optional[str], extended: bool,
+                  pattern: str, crc: str | None, extended: bool,
                   window_ms: float) -> BomberConfig:
     return BomberConfig(
         channel=channel, id_start=id_start, id_end=id_end,
@@ -36,10 +36,10 @@ class BomberRun:
             config.id_start, config.id_end,
             direction=config.direction, step=config.step))
         self.done = 0
-        self.report: Optional[BomberReport] = None
-        self.error: Optional[str] = None
+        self.report: BomberReport | None = None
+        self.error: str | None = None
         self._stop = threading.Event()
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
 
     @property
     def running(self) -> bool:
@@ -81,7 +81,7 @@ class BomberRun:
         }
 
 
-def register_bomber_tools(server: "MCPServer",
+def register_bomber_tools(server: MCPServer,
                           state: ServerState) -> None:
 
     @server.tool()

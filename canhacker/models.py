@@ -6,10 +6,8 @@ new objects rather than mutate existing ones.
 from __future__ import annotations
 
 from enum import IntEnum
-from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
-
 
 # ---------------------------------------------------------------- speeds
 
@@ -100,8 +98,8 @@ class CanFrame(BaseModel):
     rtr: bool = False
     fd: bool = False
     brs: bool = False
-    dlc: Optional[int] = None
-    timestamp_ms: Optional[int] = None
+    dlc: int | None = None
+    timestamp_ms: int | None = None
 
     @field_validator("channel")
     @classmethod
@@ -111,7 +109,7 @@ class CanFrame(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def _check_frame(self) -> "CanFrame":
+    def _check_frame(self) -> CanFrame:
         limit = 0x1FFF_FFFF if self.extended_id else 0x7FF
         if not 0 <= self.frame_id <= limit:
             space = "29" if self.extended_id else "11"
@@ -166,7 +164,7 @@ class HardwareId(BaseModel):
     family: int
 
     @classmethod
-    def parse(cls, text: str) -> "HardwareId":
+    def parse(cls, text: str) -> HardwareId:
         text = text.strip()
         if len(text) < 3 or text[0] != "H":
             raise ValueError(f"bad hardware id {text!r}")
@@ -199,5 +197,5 @@ class DeviceIdentity(BaseModel):
     firmware_version: str
     serial_number: str
     hardware: HardwareId
-    label: Optional[str] = None
-    pass_key: Optional[str] = None
+    label: str | None = None
+    pass_key: str | None = None

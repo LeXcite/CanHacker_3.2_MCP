@@ -34,7 +34,7 @@ def _find_message(db: DbcDatabase, frame_id: int | None,
     return message
 
 
-def register_dbc_tools(server: "MCPServer",
+def register_dbc_tools(server: MCPServer,
                        state: ServerState) -> None:
 
     @server.tool()

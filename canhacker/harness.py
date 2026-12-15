@@ -7,18 +7,19 @@ across the wire.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import wraps
-from typing import Any, Callable, Optional
+from typing import Any
 
 from .analyzer import AggregatedMessage
-from .device import DeviceError, DeviceSession
 from .dbc import DbcError, DbcRegistry, MessageInfo, SignalInfo
+from .device import DeviceError, DeviceSession
 from .filters import FilterSet
 from .gateway import GatewayConfig
 from .models import CanFrame, DeviceIdentity
-from .transport import SerialTransport, TransportError
-from .transmit import TxEngine
 from .traces import TraceHeader, TraceRow
+from .transmit import TxEngine
+from .transport import SerialTransport, TransportError
 
 
 class ServerState:
@@ -26,15 +27,15 @@ class ServerState:
 
     def __init__(
         self,
-        session_factory: Optional[Callable[[str], DeviceSession]] = None,
+        session_factory: Callable[[str], DeviceSession] | None = None,
     ) -> None:
         self._session_factory = (
             session_factory or _default_session_factory)
-        self.session: Optional[DeviceSession] = None
-        self.port: Optional[str] = None
+        self.session: DeviceSession | None = None
+        self.port: str | None = None
         self.dbc = DbcRegistry()
         self.filters = FilterSet()
-        self.transmit: Optional[TxEngine] = None
+        self.transmit: TxEngine | None = None
         self.gateway = GatewayConfig()
         # Background bomber run (tools_bomber.BomberRun); typed loosely
         # to avoid a harness <-> tools_bomber import cycle.

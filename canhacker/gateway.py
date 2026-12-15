@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from typing import Optional
 
 from . import protocol
 
@@ -53,7 +52,7 @@ class GatewayFilter:
         return {"id": self.frame_id, "mask": self.mask}
 
     @classmethod
-    def from_dict(cls, data: dict) -> "GatewayFilter":
+    def from_dict(cls, data: dict) -> GatewayFilter:
         return cls(frame_id=int(data["id"]), mask=int(data.get("mask", 0)))
 
 
@@ -65,7 +64,7 @@ class GatewayChannelConfig:
     enabled: bool = False
     #: None = pass everything; 0 = pass only allowed; 1 = pass all
     #: except forbidden (the filter list then blocks).
-    rule: Optional[int] = None
+    rule: int | None = None
     filters: tuple[GatewayFilter, ...] = ()
 
     def __post_init__(self) -> None:
@@ -88,7 +87,7 @@ class GatewayChannelConfig:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "GatewayChannelConfig":
+    def from_dict(cls, data: dict) -> GatewayChannelConfig:
         return cls(
             channel=int(data["channel"]),
             enabled=bool(data.get("enabled", False)),
@@ -123,7 +122,7 @@ class GatewayConfig:
                           sort_keys=True)
 
     @classmethod
-    def from_json(cls, text: str) -> "GatewayConfig":
+    def from_json(cls, text: str) -> GatewayConfig:
         config = cls()
         data = json.loads(text)
         for value in data.values():

@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import re
 from enum import Enum
-from typing import Optional, Union
 
 from pydantic import BaseModel, ConfigDict
 
@@ -38,9 +37,9 @@ class ParsedResponse(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     kind: ResponseKind
-    text: Optional[str] = None
-    hardware: Optional[HardwareId] = None
-    frame: Optional[CanFrame] = None
+    text: str | None = None
+    hardware: HardwareId | None = None
+    frame: CanFrame | None = None
 
 
 _HW_RE = re.compile(r"^H(\d)(\d)$")
@@ -116,7 +115,7 @@ def _parse_rx_frame(text: str) -> ParsedResponse:
     return ParsedResponse(kind=ResponseKind.RX_FRAME, frame=frame)
 
 
-def parse_response(line: Union[bytes, str]) -> ParsedResponse:
+def parse_response(line: bytes | str) -> ParsedResponse:
     """Parse one response line (CRLF optional, surrounding space trimmed)."""
     text = line.decode("ascii", errors="replace") \
         if isinstance(line, bytes) else line

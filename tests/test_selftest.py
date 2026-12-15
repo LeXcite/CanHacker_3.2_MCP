@@ -1,9 +1,8 @@
 """Self-test tests (P3.7): loopback pass/fail via mock transport."""
 from __future__ import annotations
 
-from tests.test_device_session import ID, connected_session, identity_handler
-
 from canhacker.selftest import run_loopback
+from tests.test_device_session import ID, connected_session, identity_handler
 
 
 def loopback_echo(request: bytes):

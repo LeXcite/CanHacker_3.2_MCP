@@ -29,8 +29,8 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Iterable
 from enum import Enum
-from typing import Iterable, Optional, Union
 
 from . import protocol
 from .analyzer import BusStats
@@ -64,7 +64,7 @@ class DeviceTimeout(DeviceError):
     """No expected response line within the deadline."""
 
 
-def _split_first_line(buffer: bytes) -> tuple[Optional[bytes], bytes]:
+def _split_first_line(buffer: bytes) -> tuple[bytes | None, bytes]:
     """Split at the first CR or LF. Returns (line, rest) or (None, buf)."""
     for index, byte in enumerate(buffer):
         if byte in (0x0D, 0x0A):
@@ -78,7 +78,7 @@ class DeviceSession:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
         self._state = DeviceState.DISCONNECTED
-        self._identity: Optional[DeviceIdentity] = None
+        self._identity: DeviceIdentity | None = None
         self._channels: dict[int, ChannelState] = {
             1: ChannelState.CLOSED,
             2: ChannelState.CLOSED,
@@ -100,7 +100,7 @@ class DeviceSession:
         return self._state
 
     @property
-    def identity(self) -> Optional[DeviceIdentity]:
+    def identity(self) -> DeviceIdentity | None:
         return self._identity
 
     def channel_state(self, channel: int) -> ChannelState:
@@ -111,7 +111,7 @@ class DeviceSession:
         """Per-channel RX/TX/error counters (P3.6)."""
         return self._stats
 
-    def speed_bps(self, channel: int) -> Optional[int]:
+    def speed_bps(self, channel: int) -> int | None:
         """Classic-CAN bitrate configured for a channel, or None.
 
         Records what :meth:`set_speed` asked for (the device acks S);
@@ -155,7 +155,7 @@ class DeviceSession:
         self._state = DeviceState.IDENTIFIED
         return self._identity
 
-    def read_registration(self) -> tuple[Optional[str], Optional[str]]:
+    def read_registration(self) -> tuple[str | None, str | None]:
         """Read the device-side registration label/pass (L/P commands).
 
         Probe-discovered commands (not in the 2021-12 spec). Silence is
@@ -263,7 +263,7 @@ class DeviceSession:
             self._fire(protocol.cmd_send(frame), timeout=timeout)
             self._stats.record_tx(frame)
 
-    def receive(self, timeout: float = 1.0) -> Optional[CanFrame]:
+    def receive(self, timeout: float = 1.0) -> CanFrame | None:
         """Return the next received frame, or None on timeout.
 
         Frames queued by earlier commands (RX lines seen while waiting
@@ -327,7 +327,7 @@ class DeviceSession:
                 f"channel {channel} is {state.value}: the device "
                 "ignores config commands after O/L (latch rule)")
 
-    def _config(self, command: bytes, channel: Optional[int],
+    def _config(self, command: bytes, channel: int | None,
                 timeout: float) -> None:
         """Send an ack-required configuration command (latch rule).
 
@@ -365,7 +365,7 @@ class DeviceSession:
                     continue
                 return  # ack/unknown line consumed; stop draining
 
-    def _try_text(self, command: bytes, timeout: float = 1.0) -> Optional[str]:
+    def _try_text(self, command: bytes, timeout: float = 1.0) -> str | None:
         """Read a free-text answer (L/P); None when the device is silent."""
         try:
             answer = self._request(command,
@@ -376,7 +376,7 @@ class DeviceSession:
         return answer.text
 
     def _request(self, command: bytes, *,
-                 expect: Union[ResponseKind, tuple[ResponseKind, ...]],
+                 expect: ResponseKind | tuple[ResponseKind, ...],
                  timeout: float) -> ParsedResponse:
         """Send one command; wait for a line of an expected kind.
 
@@ -404,14 +404,14 @@ class DeviceSession:
                 if parsed.kind in kinds:
                     return parsed
 
-    def _next_line(self, deadline: float) -> Optional[bytes]:
+    def _next_line(self, deadline: float) -> bytes | None:
         """Return the next complete line from the buffer/transport.
 
         Line terminators: CR or LF. An unterminated burst is flushed
         after a quiet period -- this firmware answers V without CRLF
         (probe18 quirk) -- and once more at the deadline.
         """
-        last_byte_at: Optional[float] = None
+        last_byte_at: float | None = None
         while True:
             line, rest = _split_first_line(self._buffer)
             if line is not None:

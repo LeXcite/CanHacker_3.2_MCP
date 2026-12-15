@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from typing import Callable, Optional
 
 from .device import ChannelState, DeviceSession
 from .models import CanFrame

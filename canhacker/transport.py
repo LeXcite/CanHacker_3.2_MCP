@@ -10,7 +10,8 @@ the port once.
 from __future__ import annotations
 
 import time
-from typing import Callable, Optional, Protocol, runtime_checkable
+from collections.abc import Callable
+from typing import Protocol, runtime_checkable
 
 import serial
 
@@ -47,7 +48,7 @@ class MockTransport:
 
     def __init__(
         self,
-        handler: Optional[Callable[[bytes], Optional[bytes]]] = None,
+        handler: Callable[[bytes], bytes | None] | None = None,
         dead: bool = False,
     ) -> None:
         self._handler = handler
@@ -103,7 +104,7 @@ class SerialTransport:
         self.port = port
         self.baudrate = baudrate
         self._timeout = timeout
-        self._serial: Optional[serial.Serial] = None
+        self._serial: serial.Serial | None = None
 
     @property
     def is_open(self) -> bool:

@@ -55,7 +55,7 @@ period (the firmware answers V without CRLF sometimes).
 """
 
 
-def register_resources(server: "MCPServer",
+def register_resources(server: MCPServer,
                        state: ServerState) -> None:
 
     @server.resource("device://info", name="device-info",

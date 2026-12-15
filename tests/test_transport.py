@@ -7,7 +7,6 @@ from canhacker.transport import (
     TransportError,
 )
 
-
 # ------------------------------------------------------- MockTransport
 
 def test_mock_default_handler_acks_everything():

@@ -11,7 +11,6 @@ import asyncio
 import json
 
 from canhacker.server import build_server
-
 from tests.test_server import FIXTURES, call, mock_state
 
 AUDI = FIXTURES / "audi_a3_ignition_off_v3.trc"
@@ -20,7 +19,7 @@ MQB = FIXTURES / "vw_mqb_2010.dbc"
 
 def _read(server, uri: str):
     """Read a resource; return the first content item."""
-    return list(asyncio.run(server.read_resource(uri)))[0]
+    return next(iter(asyncio.run(server.read_resource(uri))))
 
 
 def _resource_uris(server) -> set[str]:

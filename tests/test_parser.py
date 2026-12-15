@@ -7,10 +7,10 @@ The device answers with:
   - RX frames in the same wire format as TX, plus a 4-digit ms timestamp.
 """
 import pytest
+from pydantic import ValidationError
 
-from canhacker.parser import ParsedResponse, ResponseKind, parse_response
 from canhacker.models import CanFrame
-
+from canhacker.parser import ResponseKind, parse_response
 
 # --------------------------------------------------------------- acks
 
@@ -158,5 +158,5 @@ def test_unknown_text_is_unknown():
 
 def test_parsed_response_is_immutable():
     r = parse_response(b"Y")
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         r.kind = ResponseKind.OK  # type: ignore[misc]

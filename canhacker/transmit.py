@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import dataclass, field
-from typing import Callable, Optional
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from .models import CanFrame
 
@@ -37,7 +37,7 @@ class TxTask:
     rtr: bool = False
     fd: bool = False
     brs: bool = False
-    dlc: Optional[int] = None
+    dlc: int | None = None
     period_s: float = 0.1
     count: int = 0          # 0 = unlimited (until stopped)
 
@@ -66,7 +66,7 @@ class _Record:
     next_due: float = 0.0
     sent: int = 0
     done: bool = False
-    error: Optional[str] = None
+    error: str | None = None
 
 
 class TxEngine:
@@ -84,9 +84,9 @@ class TxEngine:
         self._lock = threading.RLock()
         self._records: dict[int, _Record] = {}
         self._next_id = 0
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
         self._stop = threading.Event()
-        self._error: Optional[str] = None
+        self._error: str | None = None
 
     # ------------------------------------------------------ properties
 
@@ -95,7 +95,7 @@ class TxEngine:
         return self._thread is not None and self._thread.is_alive()
 
     @property
-    def error(self) -> Optional[str]:
+    def error(self) -> str | None:
         """Last send failure (e.g. dead COM port), if any."""
         with self._lock:
             return self._error
@@ -113,7 +113,7 @@ class TxEngine:
             period_ms: float = 100.0, count: int = 0,
             extended_id: bool = False, rtr: bool = False,
             fd: bool = False, brs: bool = False,
-            dlc: Optional[int] = None) -> TxTask:
+            dlc: int | None = None) -> TxTask:
         """Register a task; returns it. First send is due immediately."""
         if period_ms <= 0:
             raise ValueError(f"period_ms must be > 0, got {period_ms}")
@@ -162,7 +162,7 @@ class TxEngine:
 
     # ----------------------------------------------------- scheduler
 
-    def tick(self, now: Optional[float] = None) -> list[CanFrame]:
+    def tick(self, now: float | None = None) -> list[CanFrame]:
         """Send every task due at ``now``; returns the sent frames.
 
         Pure scheduling step -- the deterministic test entry point.

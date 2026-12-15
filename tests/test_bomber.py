@@ -1,8 +1,6 @@
 """Bomber engine tests (P6.2): declarative ID sweep, data patterns, CRC."""
 from __future__ import annotations
 
-from typing import Optional
-
 import pytest
 
 from canhacker.bomber import (
@@ -13,7 +11,6 @@ from canhacker.bomber import (
     sweep_range,
     xor8,
 )
-
 
 # ------------------------------------------------------------- helpers
 

@@ -16,7 +16,7 @@ def _messages(text: str) -> list[dict]:
     return [{"role": "user", "content": text}]
 
 
-def register_prompts(server: "MCPServer", state) -> None:
+def register_prompts(server: MCPServer, state) -> None:
 
     @server.prompt()
     def capture_session(duration: float = 5.0, aggregate: bool = False,

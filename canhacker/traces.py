@@ -20,8 +20,8 @@ usually empty (trailing TAB kept for byte-stable round-trips).
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable, Union
 
 from pydantic import BaseModel, ConfigDict
 
@@ -118,8 +118,7 @@ def _parse_header(line: str) -> tuple[TraceHeader, int]:
     if not line.startswith("@ TEXT @"):
         raise ValueError(f"trace: bad header line {line!r}")
     body = line[len("@ "):]
-    if body.endswith(" @"):
-        body = body[:-2]
+    body = body.removesuffix(" @")
     tokens = body.split(" @ ")
     if len(tokens) != 7:
         raise ValueError(f"trace: header has {len(tokens)} tokens, want 7")
@@ -167,7 +166,7 @@ def _parse_row(line: str) -> TraceRow:
     )
 
 
-def read_trace(path: Union[str, Path]) -> Trace:
+def read_trace(path: str | Path) -> Trace:
     """Read a TEXT v2/v3 trace file."""
     lines = _split_lines(Path(path).read_bytes())
     if not lines:
@@ -205,7 +204,7 @@ def _format_row(row: TraceRow) -> str:
     return "\t".join(fields)
 
 
-def write_trace(trace: Trace, path: Union[str, Path]) -> None:
+def write_trace(trace: Trace, path: str | Path) -> None:
     """Write a TEXT v3 trace (byte-stable round-trip of golden files).
 
     The Data field is space-padded to 8-byte width and the Comment field
@@ -222,7 +221,7 @@ def write_trace(trace: Trace, path: Union[str, Path]) -> None:
     Path(path).write_bytes(("\r".join(out) + "\r").encode("latin-1"))
 
 
-def read_comments(path: Union[str, Path]) -> dict[int, str]:
+def read_comments(path: str | Path) -> dict[int, str]:
     """Read a `.cmt` sidecar: ``HEXID=label`` per line (UTF-8)."""
     text = Path(path).read_text(encoding="utf-8")
     comments: dict[int, str] = {}

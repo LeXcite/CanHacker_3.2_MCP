@@ -4,8 +4,8 @@ from pydantic import ValidationError
 
 from canhacker.models import (
     DEVICE_FAMILY_NAMES,
-    FD_SPEED_BPS,
     FD_DATA_LENGTHS,
+    FD_SPEED_BPS,
     SPEED_BPS,
     CanFrame,
     DeviceIdentity,
@@ -13,7 +13,6 @@ from canhacker.models import (
     HardwareId,
     SpeedIndex,
 )
-
 
 # ---------------------------------------------------------------- frames
 

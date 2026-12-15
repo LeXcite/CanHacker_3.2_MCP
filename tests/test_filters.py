@@ -11,7 +11,6 @@ from canhacker.filters import (
     device_filter_commands,
 )
 
-
 # ------------------------------------------------------------- HwFilter
 
 

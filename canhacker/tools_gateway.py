@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from mcp.server.mcpserver import MCPServer
 
 
-def register_gateway_tools(server: "MCPServer",
+def register_gateway_tools(server: MCPServer,
                            state: ServerState) -> None:
 
     @server.tool()

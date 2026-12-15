@@ -169,7 +169,7 @@ def test_start_stop_thread_sends_repeatedly():
 
 
 def test_start_twice_is_idempotent():
-    engine, sent, _ = make_engine()
+    engine, _sent, _ = make_engine()
     engine.add(**task(period_ms=5000))
     engine.start()
     engine.start()

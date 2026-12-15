@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 #: Payload marker separating the INI header from the binary data.
 _DATA_MARKER = b"[Data]"
@@ -26,7 +25,7 @@ class FirmwareInfo:
     """Parsed identity of one firmware package (header fields only)."""
 
     path: str
-    pkg_version: Optional[str]
+    pkg_version: str | None
     signature: str
     device: str
     index: str
@@ -35,7 +34,7 @@ class FirmwareInfo:
     name: str
     pkg_option: str
     data_size: int
-    format: str          # "fw" or "fw2"
+    format: str          # file suffix: "fw" or "fw2" for vendor pkgs
 
     def to_dict(self) -> dict:
         return {
@@ -97,7 +96,7 @@ def parse_firmware_header(path) -> FirmwareInfo:
         name=fields.get("Name", ""),
         pkg_option=fields.get("PkgOption", ""),
         data_size=len(raw) - cut - len(_DATA_MARKER),
-        format=suffix if suffix in ("fw", "fw2") else suffix,
+        format=suffix,
     )
 
 

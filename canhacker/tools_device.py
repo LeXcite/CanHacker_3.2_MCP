@@ -21,8 +21,8 @@ from .harness import (
 )
 from .models import CanFrame
 from .selftest import run_loopback
-from .transmit import TxEngine
 from .traces import frames_to_trace, write_trace
+from .transmit import TxEngine
 
 if TYPE_CHECKING:
     from mcp.server.mcpserver import MCPServer
@@ -59,7 +59,7 @@ def _channel_report(session: DeviceSession,
     return report
 
 
-def register_device_tools(server: "MCPServer",
+def register_device_tools(server: MCPServer,
                           state: ServerState) -> None:
 
     @server.tool()

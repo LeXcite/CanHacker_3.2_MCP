@@ -22,7 +22,7 @@ def _base_slot(channel: int) -> int:
     return 0 if channel == 1 else 14
 
 
-def register_filters_tools(server: "MCPServer",
+def register_filters_tools(server: MCPServer,
                            state: ServerState) -> None:
 
     @server.tool()

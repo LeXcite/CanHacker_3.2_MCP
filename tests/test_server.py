@@ -112,7 +112,7 @@ def test_status_before_connect():
 
 
 def test_status_after_connect(connected):
-    server, state = connected
+    server, _ = connected
     envelope = call(server, "device_status")
     assert envelope["connected"] is True
     assert envelope["state"] == "identified"
@@ -658,7 +658,6 @@ def test_firmware_list_tool_missing_directory(tmp_path):
 def test_dbc_crc_template_trailing_mode():
     server = build_server(mock_state())
     body = bytes(range(8))
-    crc = 0x4B if body == b"123456789" else None
     from canhacker.crc import sae_j1850_crc8
     good = body.hex().upper() + f"{sae_j1850_crc8(body):02X}"
     envelope = call(server, "dbc_crc_template", data_hex=good,

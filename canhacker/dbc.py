@@ -18,12 +18,11 @@ treats ids as a set anyway).
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Union
-
-from pydantic import BaseModel, ConfigDict
+from typing import Any
 
 import cantools
 from cantools.database.namedsignalvalue import NamedSignalValue
+from pydantic import BaseModel, ConfigDict
 
 from .traces import TraceRow
 
@@ -155,7 +154,7 @@ class DbcRegistry:
     def __init__(self) -> None:
         self._databases: dict[Path, DbcDatabase] = {}
 
-    def load(self, path: Union[str, Path]) -> DbcDatabase:
+    def load(self, path: str | Path) -> DbcDatabase:
         key = Path(path).resolve()
         existing = self._databases.get(key)
         if existing is not None:
@@ -164,17 +163,17 @@ class DbcRegistry:
         self._databases[key] = database
         return database
 
-    def unload(self, path: Union[str, Path]) -> None:
+    def unload(self, path: str | Path) -> None:
         self._databases.pop(Path(path).resolve(), None)
 
-    def get(self, path: Union[str, Path]) -> DbcDatabase | None:
+    def get(self, path: str | Path) -> DbcDatabase | None:
         return self._databases.get(Path(path).resolve())
 
     def list(self) -> tuple[DbcDatabase, ...]:
         return tuple(self._databases.values())
 
 
-def load_dbc(path: Union[str, Path]) -> DbcDatabase:
+def load_dbc(path: str | Path) -> DbcDatabase:
     """Load a DBC file; strict first, then loose (strict=False).
 
     Raises :class:`DbcError` when the file is missing or parses in
@@ -190,8 +189,8 @@ def load_dbc(path: Union[str, Path]) -> DbcDatabase:
                 database = cantools.database.load_file(
                     str(source), encoding=encoding, strict=strict)
                 return DbcDatabase(source, database, strict)
-            except Exception as error:
-                last_error = error
+            except Exception as error:  # noqa: BLE001 -- cantools raises
+                last_error = error     # assorted parse errors per pair
     raise DbcError(f"cannot parse {source.name}: {last_error}")
 
 

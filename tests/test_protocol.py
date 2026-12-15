@@ -23,8 +23,8 @@ from canhacker.protocol import (
     cmd_open,
     cmd_open_fd,
     cmd_pass,
-    cmd_serial,
     cmd_send,
+    cmd_serial,
     cmd_set_fd_speed,
     cmd_set_fd_speed_custom,
     cmd_set_speed,
@@ -33,7 +33,6 @@ from canhacker.protocol import (
     cmd_version,
     dlc_to_char,
 )
-
 
 # ----------------------------------------------------------- identity
 

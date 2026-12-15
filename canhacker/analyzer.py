@@ -15,11 +15,10 @@ Pure python, device-independent (plan P3.1 / P3.3 / P3.6):
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Optional, Sequence
 
 from .models import CanFrame
-
 
 # ------------------------------------------------------------ ring buf
 
@@ -58,7 +57,7 @@ class CaptureBuffer:
             self._dropped += 1  # deque(maxlen) evicts the oldest
         self._frames.append(frame)
 
-    def frames(self, channel: Optional[int] = None
+    def frames(self, channel: int | None = None
                ) -> tuple[CanFrame, ...]:
         if channel is None:
             return tuple(self._frames)
@@ -90,8 +89,8 @@ class AggregatedMessage:
     data: bytes
     changed: bytes
     count: int
-    first_ts_ms: Optional[int]
-    last_ts_ms: Optional[int]
+    first_ts_ms: int | None
+    last_ts_ms: int | None
 
 
 def _changed_mask(old: bytes, new: bytes) -> bytes:
@@ -145,7 +144,7 @@ class MessageAggregator:
         return message
 
     def get(self, channel: int,
-            frame_id: int) -> Optional[AggregatedMessage]:
+            frame_id: int) -> AggregatedMessage | None:
         return self._messages.get((channel, frame_id))
 
     def messages(self) -> tuple[AggregatedMessage, ...]:
