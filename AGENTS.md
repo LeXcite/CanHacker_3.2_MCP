@@ -196,11 +196,37 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   - `Can Streams\` — 7 `.trc` TEXT **v3** recordings: ECUMASTER (Skoda
     IgnitionON/OFF, WakeUp) and MQB (Audi A3 8V StartUp/Ignition/Ignition
     off, Skoda Octavia A7 2014 Simos 12.1); `MQB Comments.cmt` (comment
-    map); `vw_mqb_2010.dbc` (551 KB).
+    map); `vw_mqb_2010.dbc` (551 KB — actually a GitHub blob-view HTML
+    page, NOT a raw DBC; see DBC spike note below).
   - Root: `GolfMK4.dbc`, `mqb.dbc`, `M235iracing.canx` (XML CANbuseXport).
   - `CanHacker\CarBUSAnalyzer-0.7.21.65-r1649-64\` — OLD CBA version
     (UPX-packed UBT.old.exe, `fw-changelog.rus`, older firmware files).
   - These serve as golden files for the trace parser (P4) and DBC spike (P5).
+- **DBC spike (P5.1, DONE — `spikes/dbc_cantools_spike.py`):**
+  - Archive `vw_mqb_2010.dbc` is a saved GitHub HTML page; the clean DBC
+    (97,159 bytes) was extracted by `spikes/extract_dbc_from_html.py`
+    into `D:\Code\CanHackerData\dbc\` + `tests/fixtures/` and is
+    **byte-identical to `mqb.dbc`** from the archive root.
+  - cantools 46 handles all real DBCs: MQB = 108 messages / 1116
+    signals (strict load, 0.05s), value tables (GE_Fahrstufe P/R/N),
+    78 non-integer factors; **65/77** golden-trace IDs decode against
+    it. `Airbag_01` carries `Airbag_01_CRC` + `Airbag_01_BZ` and
+    `ACC_06` has COUNTER+CHECKSUM — the byte 44/45 counter / CRC
+    template pattern from the CBA changelog, confirmed in real data.
+  - `GolfMK4.dbc` (84 msgs / 1225 signals) needs **loose mode**
+    (`strict=False`): signals overlap in `Slave_1`.
+  - cantools 46 API gotchas: `Database.messages` (no `.db`);
+    `Message.is_multiplexed` is True for EVERY message (unreliable) —
+    count via `Signal.is_multiplexer` instead; `load_file(strict=)`.
+- **Package status (device-independent skeleton, 99 tests, 94% cov):**
+  `canhacker/models.py` (frozen pydantic domain models),
+  `protocol.py` (command builders per 2021-12 spec + probe-discovered
+  L/P), `parser.py` (ParsedResponse/ResponseKind + RX line parser),
+  `transport.py` (Transport protocol, MockTransport, SerialTransport
+  with COM8-death reopen), `device.py` (DeviceSession state machine,
+  latch rule, RX interleaving), `traces.py` (TEXT v2/v3 reader/writer,
+  byte-stable golden round-trips, `.cmt` reader). Test runner:
+  `python -m pytest` from repo root (conftest.py sets sys.path).
 - **DECIDED (user, "делай как будет лучше"):** bomber scripting = agent
   discretion -> adopt the plan's recommendation: **declarative-first**
   (ID sweep + data patterns cover ~90%), JS engine (quickjs) kept as a

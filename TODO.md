@@ -54,12 +54,23 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
 
 ## Phase 2 — Transport + Device Session
 
-- [ ] P2.1 [M] MockTransport interface + fake serial for tests
-- [ ] P2.2 [M] Serial transport wrapper (pyserial), timeouts, reconnect/backoff
-- [ ] P2.3 [M] Device session state machine (disconnected->connected->identified->configured)
-- [ ] P2.4 [M] Typed error model mapped to MCP error shape
-- [ ] P2.5 [D] Identity read: serial, model, firmware version, options
+- [x] P2.1 [M] MockTransport interface + fake serial for tests
+      — DONE: canhacker/transport.py (scripted handler, recorded writes,
+      dead mode); 8 tests
+- [x] P2.2 [M] Serial transport wrapper (pyserial), timeouts, reconnect/backoff
+      — DONE: SerialTransport (COM8-death tolerant: reopen on
+      SerialException; drain-by-in_waiting read pattern from probes)
+- [x] P2.3 [M] Device session state machine (disconnected->connected->identified->configured)
+      — DONE: canhacker/device.py (DeviceState/ChannelState, latch rule,
+      RX interleaving, rollback on failed connect); 16 tests
+- [x] P2.4 [M] Typed error model mapped to MCP error shape
+      — typed model DONE (TransportError, DeviceError, DeviceTimeout);
+      MCP error shape mapping lands with the server (P7.1)
+- [x] P2.5 [D] Identity read: serial, model, firmware version, options
+      — V/VS/VH builders + parser; live smoke asserts V on COM8
 - [ ] P2.6 [D] Integration test: connect/identify/disconnect on real device
+      — partial: smoke covers open/V/close live; full V/VS/VH identify
+      on the device still pending a probe run
 
 ## Phase 3 — Analyzer Core
 
@@ -75,12 +86,17 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
 
 ## Phase 4 — Traces
 
-- [ ] P4.1 [M] Unified trace row model (immutable)
-- [ ] P4.2 [M] TEXT v2+v3 writer (header + device line + TAB rows; v3 has
+- [x] P4.1 [M] Unified trace row model (immutable)
+      — DONE: TraceHeader/TraceRow/Trace (frozen pydantic), flag
+      properties (is_can/is_rtr/is_extended/is_error/is_brs)
+- [x] P4.2 [M] TEXT v2+v3 writer (header + device line + TAB rows; v3 has
       the extra `0` field — see AGENTS.md)
-- [ ] P4.3 [M] TEXT v2+v3 reader + golden-file round-trip tests; golden
+      — DONE: byte-stable round-trip of both golden files
+- [x] P4.3 [M] TEXT v2+v3 reader + golden-file round-trip tests; golden
       files = user archive `D:\Base\Legion\Tuning\Can\Can Streams\*.trc`
       (read-only, copy into tests/fixtures/)
+      — DONE: ecumaster_wakeup_v3.trc (WITH device line),
+      audi_a3_ignition_off_v3.trc (WITHOUT) both round-trip byte-for-byte
 - [ ] P4.4 [M] CANwise (Marathon) parser + sample tests
 - [ ] P4.5 [M] Galileosky 7GIS v1/v2 parser + sample tests
 - [ ] P4.6 [M] Veki + 3-channel trace parsers
@@ -93,15 +109,29 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
 - [ ] P4.10 [M] Decide + implement sidecar support: `.cmt` comment maps
       (likely trivial ID=label) and `.canx` CANbuseXport (open question —
       CBA 0.10.40 does not reference it)
+      — .cmt DONE: read_comments() (HEXID=label, UTF-8), tested on
+      mqb_comments.cmt golden; .canx still open
 
 ## Phase 5 — DBC Decoding
 
-- [ ] P5.1 [M] Spike: cantools vs custom parser on real DBC files
+- [x] P5.1 [M] Spike: cantools vs custom parser on real DBC files
+      — DONE (spikes/dbc_cantools_spike.py): cantools 46 handles all
+      real DBCs. MQB: 108 msgs / 1116 signals, strict load 0.05s, value
+      tables, 78 non-integer factors; 65/77 golden-trace IDs decode
+      against it (Airbag_01 carries CRC+BZ = byte 44/45 counter pattern,
+      ACC_06 has COUNTER+CHECKSUM). GolfMK4: 84 msgs / 1225 signals but
+      needs loose mode (overlapping signals in Slave_1). Verdict:
+      cantools, no custom parser. Note: archive vw_mqb_2010.dbc is a
+      GitHub HTML page; clean DBC extracted (byte-identical to mqb.dbc)
+      by spikes/extract_dbc_from_html.py into CanHackerData/dbc/
 - [ ] P5.2 [M] DBC registry: load/unload/list, message+signal index
 - [ ] P5.3 [M] Decode service: factor/offset, value tables, multiplexing, Min/Max
 - [ ] P5.4 [M] dbc_signal_view + signal_decode over trace rows
 - [ ] P5.5 [M] CRC templates: Tank 500, Haval F7 (id 0x137), byte 44/45 counters
 - [ ] P5.6 [M] Fixture DBCs covering changelog quirks (float factors, neg factor min/max)
+      — partial: tests/fixtures/vw_mqb_2010.dbc (clean MQB, strict) +
+      GolfMK4 as the loose-mode/overlap quirk case; neg-factor and
+      float-decode fixtures still to add
 
 ## Phase 6 — Advanced Features
 
