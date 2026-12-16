@@ -455,3 +455,40 @@ def test_receive_returns_flooded_frame():
     assert frame is not None
     assert frame.frame_id == 0x123
     s.close()
+
+
+def test_chunked_bel_ack_does_not_swallow_the_next_ack():
+    # live round 9: U11's BEL ack and S1A's CR ack arrived in ONE
+    # chunk (b"\x07\r"); CR/LF-only splitting let the BEL swallow the
+    # CR as its terminator, the OK line never appeared and set_speed
+    # timed out ("no ok/yes response within 1.0s"). BEL must terminate
+    # its own line so the following CR still parses as an ack.
+    class _ChunkTransport(MockTransport):
+        """read() returns all queued responses as one chunk, like the
+        real serial when commands go back to back."""
+
+        def read(self, timeout: float = 1.0,
+                 deadline: float | None = None) -> bytes:
+            if self._pending:
+                chunk = b"".join(self._pending)
+                self._pending.clear()
+                return chunk
+            return b""
+
+    def handler(request: bytes):
+        if request in ID:
+            return ID[request]
+        if request == b"G10\rG20\r":
+            return b"\r\r"        # two acks: one consumed, one left
+        if request.startswith(b"U"):
+            return b"\x07"        # BEL terminator ack (fw 2.2.8.67)
+        return b"\r"
+
+    t = _ChunkTransport(handler=handler)
+    s = DeviceSession(t)
+    s.connect(timeout=0.5)
+    s.fire_commands([b"G10\r", b"G20\r"])
+    s.set_terminator(1, True)
+    s.set_speed(1, 10)            # RED: DeviceTimeout here
+    assert s.speed_bps(1) == 500_000
+    s.close()

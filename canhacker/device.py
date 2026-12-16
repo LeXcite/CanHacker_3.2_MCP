@@ -67,9 +67,15 @@ class DeviceTimeout(DeviceError):
 
 
 def _split_first_line(buffer: bytes) -> tuple[bytes | None, bytes]:
-    """Split at the first CR or LF. Returns (line, rest) or (None, buf)."""
+    """Split at the first CR, LF, or BEL. Returns (line, rest)/(None, buf).
+
+    BEL (0x07) terminates its own (empty) line: fw 2.2.8.67 acks U
+    with a lone BEL, and when it merges with the next command's CR
+    ack in one chunk the CR must not be swallowed as the BEL's
+    terminator (round 9 live failure).
+    """
     for index, byte in enumerate(buffer):
-        if byte in (0x0D, 0x0A):
+        if byte in (0x0D, 0x0A, 0x07):
             return buffer[:index], buffer[index + 1:]
     return None, buffer
 
