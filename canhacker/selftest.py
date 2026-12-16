@@ -11,6 +11,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 
+from . import protocol
 from .device import ChannelState, DeviceSession
 from .models import CanFrame
 
@@ -37,16 +38,26 @@ def run_loopback(session: DeviceSession, *,
                  terminator: bool = True) -> SelftestReport:
     """Drive the full loopback scenario over an open session.
 
-    Closes both channels, (re)configures speed + terminator, opens
-    both, transmits ``repeat`` frames on CH1, then collects on the
-    shared RX queue until every frame echoes back on CH2 or the
-    deadline passes.
+    Closes both channels, forces both gateways OFF, (re)configures
+    speed + terminator, opens both, transmits ``repeat`` frames on
+    CH1, then collects on the shared RX queue until every frame
+    echoes back on CH2 or the deadline passes.
     """
     if repeat < 1:
         raise ValueError(f"repeat must be >= 1, got {repeat}")
     for channel in (1, 2):
         if session.channel_state(channel) != ChannelState.CLOSED:
             session.close_channel(channel)
+    # Gateway bounce control (round 7): the device gateway state
+    # persists across port opens; ON + physical loopback = ~5000 fps
+    # software feedback loop that drowns the TX echo. Force both
+    # gateways OFF while the channels are closed (latch rule) so
+    # exactly the transmitted frames come back on CH2.
+    session.fire_commands([
+        protocol.cmd_gateway(1, False),
+        protocol.cmd_gateway(2, False),
+    ])
+    for channel in (1, 2):
         if terminator:
             session.set_terminator(channel, True)
         session.set_speed(channel, speed_index)

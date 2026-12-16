@@ -1,7 +1,9 @@
 """Self-test tests (P3.7): loopback pass/fail via mock transport."""
 from __future__ import annotations
 
+from canhacker.device import DeviceSession
 from canhacker.selftest import run_loopback
+from canhacker.transport import MockTransport
 from tests.test_device_session import ID, connected_session, identity_handler
 
 
@@ -66,4 +68,25 @@ def test_selftest_reconfigures_open_channels():
     report = run_loopback(s, speed_index=10, repeat=1, timeout=0.5)
     assert report.passed is True
     assert s.speed_bps(1) == 500_000
+    s.close()
+
+
+def test_selftest_forces_gateway_off():
+    # round 7: the gateway state persists across port opens; ON +
+    # physical loopback = ~5000 fps software feedback loop that
+    # drowns the echo. The self-test must force both channels'
+    # gateways OFF before open (latch rule) so exactly the TX frames
+    # come back on CH2.
+    t = MockTransport(handler=loopback_echo)
+    s = DeviceSession(t)
+    s.connect(timeout=0.5)
+    report = run_loopback(s, repeat=1, timeout=0.5)
+    assert report.passed is True
+    batch = b"".join(t.writes)
+    assert b"G10\r" in batch
+    assert b"G20\r" in batch
+    # gateway-off precedes the opens (config after O/L is ignored);
+    # open commands carry the listen flag: O10 = ch1 normal, O20 = ch2
+    assert batch.index(b"G10\r") < batch.index(b"O10\r")
+    assert batch.index(b"G20\r") < batch.index(b"O20\r")
     s.close()
