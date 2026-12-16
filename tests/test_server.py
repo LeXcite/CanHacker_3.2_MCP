@@ -550,6 +550,24 @@ def test_transmit_status_without_tasks():
                         "tasks": [], "error": None}
 
 
+def test_transmit_stop_reports_confirmation():
+    """CR-LOW: transmit_stop must report whether the join confirmed
+    (``stopped``) plus the REAL post-stop running state -- a timed-out
+    stop leaves the thread alive and the agent must be able to see it
+    (``running`` stays True, call again later)."""
+    state = mock_state()
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "channel_open", channel=1)
+    call(server, "transmit_start", tasks=[
+        {"channel": 1, "frame_id": 0x111, "period_ms": 10}])
+    stopped = call(server, "transmit_stop")
+    assert stopped["ok"] is True
+    assert stopped["stopped"] is True     # join confirmed
+    assert stopped["running"] is False
+    assert stopped["tasks"]               # progress still readable
+
+
 def test_transmit_start_rejects_bad_task():
     state = mock_state()
     server = build_server(state)
@@ -577,7 +595,10 @@ def test_transmit_start_is_all_or_nothing():
 
 
 def test_device_disconnect_stops_background_runs():
-    """MED-8: disconnect halts TX/bomber threads and clears the state."""
+    """MED-8 + keep-ref: disconnect halts TX/bomber threads FIRST (they
+    share the wire), but the engine/run references STAY on the state:
+    status stays readable, and a stop() that timed out leaves a stuck
+    thread a later transmit_stop / bomber_stop can still finish."""
     state = mock_state()
     server = build_server(state)
     call(server, "device_connect", port="COM8")
@@ -588,11 +609,44 @@ def test_device_disconnect_stops_background_runs():
          window_ms=50)
     disconnected = call(server, "device_disconnect")
     assert disconnected["ok"] is True
-    assert state.transmit is None
-    assert state.bomber is None
     status = call(server, "transmit_status")
-    assert status == {"ok": True, "running": False,
-                      "tasks": [], "error": None}
+    assert status["running"] is False        # thread halted
+    assert status["tasks"]                   # ref kept for status
+    bomber_status = call(server, "bomber_status")
+    assert bomber_status["running"] is False
+    assert bomber_status["finished"] is True
+
+
+def test_parallel_connect_lets_one_winner():
+    """arch F12: check-then-act on state.session used to let two
+    parallel connects both through -- the second overwrote the first,
+    leaking an open port. The state lock serializes them."""
+    import threading
+
+    hold = threading.Event()
+
+    def factory(port):
+        session = DeviceSession(MockTransport(handler=identity_handler()))
+        hold.wait(0.3)        # first connect sits inside the factory
+        return session
+
+    state = ServerState(session_factory=factory)
+    server = build_server(state)
+    results: list[dict] = []
+
+    def do_connect():
+        results.append(call(server, "device_connect", port="COM8"))
+
+    t1 = threading.Thread(target=do_connect)
+    t1.start()
+    time.sleep(0.05)          # t1 is now inside the locked section
+    t2 = threading.Thread(target=do_connect)
+    t2.start()
+    t1.join(3.0)
+    t2.join(3.0)
+    hold.set()
+    oks = sum(1 for r in results if r["ok"])
+    assert oks == 1           # exactly one winner, one "already connected"
 
 
 def test_device_connect_applies_saved_gateway_and_filters():

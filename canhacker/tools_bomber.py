@@ -142,13 +142,14 @@ def register_bomber_tools(server: MCPServer,
         config = _build_config(channel, id_start, id_end, direction,
                                step, dlc, data_hex, pattern, crc,
                                extended, window_ms)
-        if state.bomber is not None and not state.bomber.stop():
-            raise DeviceError(
-                "previous sweep is still stopping (join timed out) "
-                "-- retry in a moment")
-        run = BomberRun(session, config)
-        run.start()
-        state.bomber = run
+        with state.lock:      # stop-old + replace must not interleave
+            if state.bomber is not None and not state.bomber.stop():
+                raise DeviceError(
+                    "previous sweep is still stopping (join timed out) "
+                    "-- retry in a moment")
+            run = BomberRun(session, config)
+            run.start()
+            state.bomber = run
         return {"started": True, "total": run.total,
                 "config": config.to_dict()}
 

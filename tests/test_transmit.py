@@ -219,6 +219,51 @@ def test_stop_timeout_keeps_the_live_thread():
     assert engine.running is False
 
 
+def test_start_supersedes_zombie_thread():
+    """CR-LOW: a timed-out stop() leaves a LIVE thread with _stop set
+    (blocked inside a send, holding the engine lock). The old start()
+    early-returned on it WITHOUT clearing _stop -- the zombie then
+    finished its tick and died, orphaning tasks added in between.
+    start() must supersede the zombie with a fresh generation.
+
+    Deterministic construction: a fake clock parks task 0x200 beyond
+    the zombie's first tick, so the zombie can only block (never send
+    0x200); only a replacement thread -- or a resurrected one -- can.
+    """
+    import threading
+    import time as _time
+
+    sent: list = []
+    gate = threading.Event()
+    stuck = {"armed": True}
+
+    def send(frame):
+        sent.append(frame.frame_id)
+        if stuck["armed"] and frame.frame_id == 0x123:
+            stuck["armed"] = False
+            gate.wait(1.0)          # block the FIRST 0x123 send only
+
+    clock = {"t": 0.0}
+    engine = TxEngine(send, clock=lambda: clock["t"])
+    engine.add(**task(period_ms=10))                     # due at t=0
+    clock["t"] = 100.0
+    engine.add(**task(frame_id=0x200, period_ms=10))     # due at t=100
+    clock["t"] = 0.0
+    engine.start()                                       # zombie blocks
+    _time.sleep(0.05)
+    assert engine.stop(timeout=0.05) is False   # zombie: alive, _stop set
+    clock["t"] = 200.0                           # 0x200 is now due
+    engine.start()                                # RED: early return
+    gate.set()
+    deadline = _time.monotonic() + 2.0
+    while _time.monotonic() < deadline:
+        if 0x200 in sent:
+            break
+        _time.sleep(0.01)
+    engine.stop(timeout=2.0)
+    assert 0x200 in sent
+
+
 # ------------------------------------------------------------ status
 
 

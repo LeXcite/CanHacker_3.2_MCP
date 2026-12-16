@@ -68,34 +68,43 @@ def register_device_tools(server: MCPServer,
         filter_load) is reprogrammed on the device right after the
         handshake; ``applied_commands`` reports how many went out.
         """
-        if state.session is not None:
-            raise DeviceError(
-                "already connected -- device_disconnect first")
-        session = state.make_session(port)
-        identity = session.connect(timeout=timeout)  # rolls back on fail
-        state.session = session
-        state.port = port
-        applied = apply_saved_config(session, state)
+        with state.lock:      # check-then-act: two parallel connects
+            if state.session is not None:
+                raise DeviceError(
+                    "already connected -- device_disconnect first")
+            session = state.make_session(port)
+            identity = session.connect(timeout=timeout)  # rolls back
+            state.session = session
+            state.port = port
+            applied = apply_saved_config(session, state)
         return {"port": port, "identity": identity_dict(identity),
                 "applied_commands": applied}
 
     @server.tool()
     @guard
     def device_disconnect() -> dict:
-        """Close the device session (halts TX/bomber background threads)."""
-        was_connected = state.session is not None
-        # MED-8: stop the background runs FIRST -- they share the wire
+        """Close the device session (halts TX/bomber background threads).
+
+        keep-ref: the engine/run objects STAY on the state -- status
+        stays readable after disconnect, and a stop() that timed out
+        (stuck thread) can still be finished by a later transmit_stop
+        / bomber_stop instead of leaking the reference (CR-LOW-4).
+        """
+        with state.lock:
+            was_connected = state.session is not None
+            session = state.session
+            transmit = state.transmit
+            bomber = state.bomber
+            state.session = None
+            state.port = None
+        # MED-8: halt the background runs FIRST -- they share the wire
         # and would otherwise linger against a closing transport.
-        if state.transmit is not None:
-            state.transmit.stop()
-            state.transmit = None
-        if state.bomber is not None:
-            state.bomber.stop()
-            state.bomber = None
-        if state.session is not None:
-            state.session.close()
-        state.session = None
-        state.port = None
+        if transmit is not None:
+            transmit.stop()
+        if bomber is not None:
+            bomber.stop()
+        if session is not None:
+            session.close()
         return {"was_connected": was_connected}
 
     @server.tool()
@@ -315,23 +324,29 @@ def register_device_tools(server: MCPServer,
         "period_ms": 100, "count": 0, "extended": false, "rtr": false,
         "dlc": null}`` -- ``count=0`` repeats until stopped. The first
         send of every task is immediate; later sends follow the
-        period. ``replace=True`` (default) stops and clears any
-        previous task set; ``replace=False`` adds to the running set.
-        All specs are validated before the first task registers --
-        a junk spec later in the list leaves no partial set.
+        period. ``replace=True`` (default) stops the previous engine
+        and builds a fresh task set; ``replace=False`` adds to a
+        RUNNING set (a stopped engine -- e.g. after disconnect -- is
+        rebuilt against the current session). All specs are validated
+        before the first task registers -- a junk spec later in the
+        list leaves no partial set.
         """
         session = state.require_session()
         prepared = [TxEngine.validate_task_spec(spec) for spec in tasks]
-        if state.transmit is not None and replace:
-            state.transmit.stop()
-            state.transmit = None
-        engine = state.transmit if (state.transmit is not None
-                                    and not replace) else \
-            TxEngine(send_fn=session.send)
-        for kwargs in prepared:
-            engine.add(**kwargs)
-        engine.start()
-        state.transmit = engine
+        with state.lock:      # replace-or-append must not interleave
+            if state.transmit is not None and replace:
+                state.transmit.stop()
+            engine = state.transmit
+            if engine is not None and not engine.running:
+                # stopped engine: its send_fn is bound to the previous
+                # session (disconnect keep-ref) -- rebuild instead
+                engine = None
+            if engine is None:
+                engine = TxEngine(send_fn=session.send)
+            for kwargs in prepared:
+                engine.add(**kwargs)
+            engine.start()
+            state.transmit = engine
         return {"running": engine.running, "tasks": engine.status()}
 
     @server.tool()
@@ -347,10 +362,15 @@ def register_device_tools(server: MCPServer,
     @server.tool()
     @guard
     def transmit_stop() -> dict:
-        """Stop the TX thread; task progress stays readable via status."""
+        """Stop the TX thread; task progress stays readable via status.
+
+        ``stopped`` confirms the join; ``running`` stays True when the
+        join timed out (the thread is still alive -- call again later).
+        """
         engine = state.transmit
         if engine is None:
-            return {"running": False, "tasks": [], "error": None}
-        engine.stop()
-        return {"running": False, "tasks": engine.status(),
-                "error": engine.error}
+            return {"stopped": True, "running": False,
+                    "tasks": [], "error": None}
+        stopped = engine.stop()
+        return {"stopped": stopped, "running": engine.running,
+                "tasks": engine.status(), "error": engine.error}

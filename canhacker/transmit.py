@@ -87,6 +87,10 @@ class TxEngine:
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._error: str | None = None
+        # Thread generation: start() bumps it and passes the value to
+        # _loop; a superseded thread sees the mismatch at its next
+        # check and exits instead of double-ticking (CR-LOW zombie).
+        self._generation = 0
 
     # ------------------------------------------------------ properties
 
@@ -237,13 +241,27 @@ class TxEngine:
     # --------------------------------------------------- thread mode
 
     def start(self) -> None:
-        """Run the schedule on a background thread (idempotent)."""
-        if self.running:
-            return
-        self._stop.clear()
-        self._thread = threading.Thread(
-            target=self._loop, name="canhacker-tx", daemon=True)
-        self._thread.start()
+        """Run the schedule on a background thread (idempotent).
+
+        A genuinely running thread (alive, ``_stop`` clear) keeps the
+        engine -- second call is a no-op. A ZOMBIE -- alive from a
+        stop() that timed out, ``_stop`` already set, typically
+        blocked inside a send -- does NOT count as running: start()
+        supersedes it with a fresh generation; the zombie exits at its
+        next loop check instead of dying mid-flight and orphaning the
+        task set (CR-LOW).
+        """
+        with self._lock:
+            if (self._thread is not None and self._thread.is_alive()
+                    and not self._stop.is_set()):
+                return
+            self._stop.clear()
+            self._generation += 1
+            generation = self._generation
+            self._thread = threading.Thread(
+                target=self._loop, args=(generation,),
+                name="canhacker-tx", daemon=True)
+            self._thread.start()
 
     def stop(self, timeout: float = 2.0) -> bool:
         """Signal the thread to stop and wait for it.
@@ -265,9 +283,11 @@ class TxEngine:
             self._error = None
         return True
 
-    def _loop(self) -> None:
+    def _loop(self, generation: int) -> None:
         while not self._stop.is_set():
             with self._lock:
+                if generation != self._generation:
+                    return      # superseded by a newer start()
                 halted = self._error is not None
                 nothing_left = (bool(self._records) and self.all_done)
             if halted or nothing_left:

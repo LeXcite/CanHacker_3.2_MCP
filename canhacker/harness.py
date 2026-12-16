@@ -7,6 +7,7 @@ across the wire.
 """
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from functools import wraps
 from typing import TYPE_CHECKING, Any
@@ -43,6 +44,14 @@ class ServerState:
         # Background bomber run; TYPE_CHECKING import breaks the
         # harness <-> tools_bomber cycle (tools_bomber imports harness).
         self.bomber: BomberRun | None = None
+        # Check-then-act guard for the lifecycle tools (arch F12):
+        # mcp runs sync tools in threads, so device_connect's
+        # "already connected?" check + assignment, device_disconnect's
+        # ref capture + nulling, and the transmit/bomber start
+        # replace-or-append decisions must not interleave. Ordering
+        # rule: state.lock is always taken BEFORE engine/session
+        # locks -- no code path takes them in the other order.
+        self.lock = threading.RLock()
 
     def make_session(self, port: str) -> DeviceSession:
         return self._session_factory(port)
