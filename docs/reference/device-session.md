@@ -440,3 +440,35 @@ plus capture-loop lock contention — a 100 ms period stretched to
   data hex + **4-digit HEX ms timestamp** + CR.
 - The old VB_ map (Y-acks, silence, no CRLF on V) = bootloader
   dialect, kept above for history.
+
+## 2026-12-17 — round 10: ts wrap probes (CR MED-1 resolved)
+
+Two live probes answered what the RX timestamp does past the 4-hex
+range, settling the capture/report design for long recordings:
+
+- `spikes/ts_wrap_probe.py` (95 s, one frame every 5 s): the device
+  timestamp is **ms mod 60000** -- 0xDEE8 (57064) at wall=50 s ->
+  0x0810 (2064) at wall=55 s -> 0x1B98 at wall=60 s (exactly the
+  wall=0 value). Period is **60.000 s, not 65536**; 4 hex digits
+  always suffice (max 59999 = 0xEA5F), so the parser needs no widening.
+- `spikes/ts_phase_probe.py` (alternating ch1/ch2 TX, 12 s): echoes
+  from BOTH channels advance **in lockstep** (+100-104 ms per 100 ms
+  of wall time, single phase across channels) -- **one device-wide
+  timestamp counter**, not per-channel epochs.
+- Golden-trace recheck (all 9 `Can Streams\*.trc`): the TimeStamp
+  column is `seconds,microseconds` (6-digit us: `25,944000` =
+  25.944 s; AGENTS.md says "seconds,ms" -- drift to fix). Every trace
+  stays under 60 s (headers max 58.807 s), so no wrap is visible in
+  the goldens. An earlier "max 1058 s / 59 wraps" reading was a parse
+  bug (us divided by 1000), not device behaviour.
+
+Implementation (TDD cycle 30.5, tests `test_timestamp_wrap_*`,
+`test_wrap_reference_is_shared_across_channels`,
+`test_reconnect_resets_wrap_reference`): session-wide wrap
+reconstruction in `DeviceSession._reconstruct_ts` -- track the last
+RAW ts + a wrap count; a frame arriving after the wrap gets
+`ts + wraps*60000` (monotonic). Zero-copy while no wrap has been
+seen (the common case). Reference is session-wide because the
+counter is device-wide and frames arrive in ts order; reset on
+connect()/close(). Downstream (span/fps/bus-load/trace `time_ms`)
+gets monotonic timestamps for free.

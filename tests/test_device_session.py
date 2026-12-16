@@ -559,3 +559,71 @@ def test_junk_line_before_ack_does_not_tear_set_speed():
     s.set_speed(1, 10)                  # junk before ack must not tear it
     assert s.speed_bps(1) == 500_000
     s.close()
+
+
+# ---------------------------------------------------- timestamp wrap
+
+def test_timestamp_wrap_is_reconstructed_monotonic():
+    # probe 2026-12-17 (ts_wrap_probe): the device timestamp is a ms
+    # counter wrapping at 60000 (0xDEE8 -> 0x0810 across the boundary).
+    # A capture over 60 s would see ts go backwards -- span/fps collapse
+    # and trace time_ms undercounts -- so the session reconstructs a
+    # monotonic counter instead.
+    extra = {b"C1\r": (b"t11234DEADBEEFDEE8\r"
+                       b"t11234DEADBEEF0810\r"
+                       b"\r")}
+    s = connected_session(extra=extra)
+    s.open_channel(1)
+    s.close_channel(1)             # both frames queued, ack consumed
+    first = s.receive(timeout=0.3)
+    second = s.receive(timeout=0.3)
+    assert first is not None and first.timestamp_ms == 0xDEE8
+    assert second is not None
+    assert second.timestamp_ms == 0x0810 + 60000      # 62064
+    assert second.timestamp_ms > first.timestamp_ms  # monotonic
+    s.close()
+
+
+def test_wrap_reference_is_shared_across_channels():
+    # probe 2026-12-17 (ts_phase_probe): ch1/ch2 echoes advance in
+    # lockstep -- ONE device-wide counter. The wrap reference must be
+    # session-wide: a channel quiet across the wrap still gets shifted.
+    extra = {b"C1\r": (b"t11234DEADBEEF0010\r"   # ch1 ts=16
+                       b"t21234DEADBEEFEA5F\r"   # ch2 ts=59999
+                       b"t11234DEADBEEF0110\r"   # ch1 ts=272 -> wrap
+                       b"t21234DEADBEEF0120\r"   # ch2 ts=288 -> 60288
+                       b"\r")}
+    s = connected_session(extra=extra)
+    s.open_channel(1)
+    s.open_channel(2)
+    s.close_channel(1)
+    stamps = []
+    for _ in range(4):
+        frame = s.receive(timeout=0.3)
+        assert frame is not None
+        stamps.append((frame.channel, frame.timestamp_ms))
+    assert stamps == [(1, 16), (2, 59999), (1, 60272), (2, 60288)]
+    s.close()
+
+
+def test_reconnect_resets_wrap_reference():
+    # connect() restarts the reconstruction: a fresh epoch must not
+    # inherit the previous session's wrap count (0xDEE8 would come
+    # back as 117064 otherwise).
+    extra = {b"C1\r": (b"t11234DEADBEEFDEE8\r"
+                       b"t11234DEADBEEF0810\r"
+                       b"\r")}
+    s = connected_session(extra=extra)
+    s.open_channel(1)
+    s.close_channel(1)
+    assert s.receive(timeout=0.3) is not None   # 57064, sets reference
+    assert s.receive(timeout=0.3) is not None   # 62064 (wrapped)
+    s.close()
+    s.connect(timeout=0.5)               # same object, new epoch
+    s.open_channel(1)
+    s.close_channel(1)
+    first = s.receive(timeout=0.3)
+    second = s.receive(timeout=0.3)
+    assert first is not None and first.timestamp_ms == 0xDEE8
+    assert second is not None and second.timestamp_ms == 0x0810 + 60000
+    s.close()

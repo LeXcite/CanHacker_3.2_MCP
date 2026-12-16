@@ -44,6 +44,13 @@ _IDLE_FLUSH = 0.08   # quiet period: unterminated burst = complete line
 _READ_CHUNK = 0.05   # per-read deadline handed to the transport
 _MIN_READ = 0.002    # final opportunistic poll at the deadline (MED-7)
 _FIRE_GRACE = 0.15   # drain window for fire-and-forget commands
+# Device RX timestamp period in ms. Probe 2026-12-17 (ts_wrap_probe):
+# the counter wraps at exactly 60000 ms (0xDEE8=57064 -> 0x0810=2064
+# across the boundary), and ts_phase_probe showed ONE counter serves
+# both channels (ch1/ch2 echoes advance in lockstep). 4 hex digits
+# always suffice (max 59999 = 0xEA5F); reconstruction below rebuilds
+# a monotonic counter.
+_TS_WRAP_MS = 60000
 
 
 class DeviceState(Enum):
@@ -96,6 +103,12 @@ class DeviceSession:
         self._stats = BusStats()
         self._speeds: dict[int, int] = {}
         self._fd_speeds: dict[int, int] = {}
+        # RX timestamp wrap reconstruction (_TS_WRAP_MS): the device
+        # counter wraps at 60000 ms and ONE counter serves both
+        # channels, so the reference is session-wide (last RAW value
+        # seen + how many wraps it absorbed).
+        self._last_raw_ts: int | None = None
+        self._ts_wraps = 0
         # The TX engine runs its own thread; the wire (transport +
         # line buffer + rx queue) is shared with the tool threads, so
         # every wire-touching public method takes this reentrant lock.
@@ -150,6 +163,8 @@ class DeviceSession:
         """Open the transport and read V/VS/VH; roll back on failure."""
         self._transport.open()
         self._state = DeviceState.CONNECTED
+        self._last_raw_ts = None   # new epoch: restart wrap tracking
+        self._ts_wraps = 0
         try:
             version = self._request(protocol.cmd_version(),
                                     expect=ResponseKind.VERSION,
@@ -201,6 +216,8 @@ class DeviceSession:
             self._stats.reset()
             self._speeds.clear()
             self._fd_speeds.clear()
+            self._last_raw_ts = None
+            self._ts_wraps = 0
 
     # -------------------------------------------------------- channels
 
@@ -425,9 +442,32 @@ class DeviceSession:
                 continue
             if (parsed.kind == ResponseKind.RX_FRAME
                     and parsed.frame is not None):
-                self._rx.append(parsed.frame)
+                self._rx.append(self._reconstruct_ts(parsed.frame))
             if on_line(parsed):
                 return parsed
+
+    def _reconstruct_ts(self, frame: CanFrame) -> CanFrame:
+        """Rebuild a monotonic ms timestamp across the 60 s wrap.
+
+        The device counter wraps at 60000 ms (probe 2026-12-17); a
+        capture longer than a minute would otherwise see ts go
+        backwards -- span/fps collapse to zero and trace ``time_ms``
+        undercounts. The reference is session-wide: ONE counter serves
+        both channels and frames arrive in ts order, so a channel that
+        stays quiet across the wrap still gets the shift. Returns the
+        same frame untouched while no wrap has been seen (the common
+        case -- no pydantic copy on the hot path).
+        """
+        ts = frame.timestamp_ms
+        if ts is None:
+            return frame
+        if self._last_raw_ts is not None and ts < self._last_raw_ts:
+            self._ts_wraps += 1
+        self._last_raw_ts = ts
+        if self._ts_wraps:
+            return frame.model_copy(update={
+                "timestamp_ms": ts + self._ts_wraps * _TS_WRAP_MS})
+        return frame
 
     def _record_junk(self, line: bytes) -> None:
         """Count an unparseable RX line against its channel, when known.
