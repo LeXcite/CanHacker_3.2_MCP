@@ -7,9 +7,8 @@ from typing import TYPE_CHECKING
 from .analyzer import (
     CaptureBuffer,
     MessageAggregator,
-    frame_bits,
+    bus_load_percent,
     frames_per_second,
-    span_seconds,
 )
 from .device import DeviceError, DeviceSession
 from .harness import (
@@ -46,11 +45,7 @@ def _channel_report(session: DeviceSession,
         bitrate = session.speed_bps(channel)
         load: float | None = None
         if bitrate is not None and channel_frames:
-            span = span_seconds(channel_frames)
-            if span > 0:
-                bits = sum(frame_bits(frame)
-                           for frame in channel_frames)
-                load = bits / span / bitrate * 100.0
+            load = bus_load_percent(channel_frames, bitrate)
         report[str(channel)] = {
             "frames": len(channel_frames),
             "rate_fps": fps,

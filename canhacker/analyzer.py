@@ -252,8 +252,24 @@ def frame_bits(frame: CanFrame) -> int:
     return (69 if frame.fd else 47) + 8 * dlc
 
 
-def bus_load_percent(fps: float, bits: int, bitrate_bps: int) -> float:
-    """Bus load percentage: ``fps * bits / bitrate * 100``."""
+def bus_load_percent(frames: Sequence[CanFrame],
+                     bitrate_bps: int) -> float:
+    """Bus load percentage: ``total wire bits / span / bitrate * 100``.
+
+    The average bit rate observed on the channel over the window, as
+    a percentage of ``bitrate_bps``. The SAME formula
+    :func:`canhacker.tools_device._channel_report` reports as
+    ``load_percent`` (arch F6: one formula, not two).
+
+    Frames without a timestamp still contribute their bits but cannot
+    extend the span -- ``span_seconds`` decides the window. 0.0 when
+    the span collapses (fewer than two timestamps); ValueError on a
+    non-positive bitrate.
+    """
     if bitrate_bps <= 0:
         raise ValueError(f"bitrate must be > 0, got {bitrate_bps}")
-    return fps * bits / bitrate_bps * 100.0
+    span = span_seconds(frames)
+    if span <= 0:
+        return 0.0
+    bits = sum(frame_bits(frame) for frame in frames)
+    return bits / span / bitrate_bps * 100.0

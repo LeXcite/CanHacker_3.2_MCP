@@ -202,9 +202,15 @@ def test_frame_bits_classic_and_fd():
 
 
 def test_bus_load_percent():
-    # 100 fps * 111 bits = 11100 bit/s -> 11100 / 500000 = 2.22 %
-    assert bus_load_percent(100.0, 111, 500_000) == pytest.approx(2.22)
-    assert bus_load_percent(0.0, 111, 500_000) == 0.0
+    # Total-bits formula (the one _channel_report shares): 2 frames
+    # x 111 bits over a 1 s span at 500 kbit/s -> 222 bit/s = 0.0444 %.
+    frames = [frame(timestamp_ms=0, data=b"\x00" * 8),
+              frame(timestamp_ms=1000, data=b"\x00" * 8)]
+    assert bus_load_percent(frames, 500_000) == pytest.approx(0.0444)
+    # degenerate window (one frame, no span): no measurable load
+    assert bus_load_percent([frame(timestamp_ms=5)], 500_000) == 0.0
+    with pytest.raises(ValueError):
+        bus_load_percent(frames, 0)
 
 
 # ---------------------------------------------------- throughput (P3.8)
