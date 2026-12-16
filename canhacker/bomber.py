@@ -215,11 +215,34 @@ def run_bomber(session, config: BomberConfig, *,
             session.send(frame)
         else:
             session.send(frame, timeout=send_timeout)
-        # queue check always happens; window_s only sizes the wait
-        answer = session.receive(timeout=config.window_s)
-        if (answer is not None and answer.frame_id == frame_id
-                and answer.channel == config.channel):
-            found.append(frame_id)
+        if config.window_s <= 0:
+            # queue-only check: ONE poll, no waiting (original PR-5
+            # behaviour -- a busy bus ahead of the echo is not chased)
+            answer = session.receive(timeout=0.0)
+            if (answer is not None
+                    and answer.frame_id == frame_id
+                    and answer.channel == config.channel):
+                found.append(frame_id)
+        else:
+            # window-aware receive (PR-5 stale attribution): on a busy
+            # bus the first frame of a window is usually stale traffic
+            # from before this ID went out; the old single poll
+            # attributed the whole window to it and missed the echo
+            # queued behind. Keep listening until the deadline, stop
+            # early on the first match.
+            deadline = time.monotonic() + config.window_s
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                answer = session.receive(timeout=remaining)
+                if answer is None:
+                    continue      # quiet: the deadline ends the wait
+                if (answer.frame_id == frame_id
+                        and answer.channel == config.channel):
+                    found.append(frame_id)
+                    break
+                # stale/other-id frame: consumed, keep listening
         swept += 1
         if progress is not None:
             progress(swept, total)

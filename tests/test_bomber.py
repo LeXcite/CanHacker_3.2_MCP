@@ -1,5 +1,8 @@
-"""Bomber engine tests (P6.2): declarative ID sweep, data patterns, CRC."""
+"""Bomber engine tests (P6.2): declarative ID sweep, patterns, CRC."""
 from __future__ import annotations
+
+import time
+from collections import deque
 
 import pytest
 
@@ -11,6 +14,7 @@ from canhacker.bomber import (
     sweep_range,
     xor8,
 )
+from canhacker.models import CanFrame
 
 # ------------------------------------------------------------- helpers
 
@@ -89,6 +93,58 @@ def test_run_bomber_finds_echoing_ids():
     assert report.swept == 3
     assert report.found_ids == [0x101]
     assert len(session.sent) == 3
+
+
+class BusyEchoSession:
+    """A busy bus: every window opens with unrelated traffic frames
+    before the echo of the swept ID arrives (PR-5 repro -- the old
+    single poll attributed the whole window to the first traffic
+    frame and missed the echo behind it)."""
+
+    def __init__(self, echo_ids: set[int], channel: int = 1,
+                 traffic_id: int = 0x7F0) -> None:
+        self.echo_ids = echo_ids
+        self.channel = channel
+        self.traffic_id = traffic_id
+        self.sent: list = []
+        self._rx: deque = deque()
+
+    def send(self, frame, timeout: float | None = None) -> None:
+        self.sent.append(frame)
+        self._rx.append(CanFrame(channel=self.channel,
+                                 frame_id=self.traffic_id))
+        if frame.frame_id in self.echo_ids:
+            self._rx.append(CanFrame(channel=self.channel,
+                                     frame_id=frame.frame_id,
+                                     data=b"\x00"))
+
+    def receive(self, timeout: float = 0.05):
+        if self._rx:
+            return self._rx.popleft()
+        time.sleep(min(timeout, 0.02))   # approximate a quiet bus
+        return None
+
+
+def test_run_bomber_window_survives_stale_traffic():
+    # PR-5: with window_s > 0 the receiver must keep listening past
+    # stale frames and find the echo behind them.
+    cfg = BomberConfig(channel=1, id_start=0x100, id_end=0x102,
+                       window_s=0.05)
+    session = BusyEchoSession(echo_ids={0x101})
+    report = run_bomber(session, cfg)
+    assert report.swept == 3
+    assert report.found_ids == [0x101]
+
+
+def test_run_bomber_zero_window_stays_single_poll():
+    # window_s == 0 keeps the queue-only check: one poll per ID, no
+    # waiting -- the traffic frame ahead of the echo is NOT chased.
+    cfg = BomberConfig(channel=1, id_start=0x100, id_end=0x100,
+                       window_s=0.0)
+    session = BusyEchoSession(echo_ids={0x100})
+    report = run_bomber(session, cfg)
+    assert report.found_ids == []     # single poll saw the traffic
+    assert session.sent and len(session.sent) == 1
 
 
 def test_run_bomber_data_pattern_increment():
