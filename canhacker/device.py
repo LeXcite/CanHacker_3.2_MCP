@@ -191,15 +191,16 @@ class DeviceSession:
         self._state = DeviceState.IDENTIFIED
         return self._identity
 
-    def read_registration(self) -> tuple[str | None, str | None]:
+    def read_registration(self,
+                          timeout: float = 1.0) -> tuple[str | None, str | None]:
         """Read the device-side registration label/pass (L/P commands).
 
         Probe-discovered commands (not in the 2021-12 spec). Silence is
         tolerated: each missing value comes back as None.
         """
         self._require_identified()
-        return (self._try_text(protocol.cmd_label()),
-                self._try_text(protocol.cmd_pass()))
+        return (self._try_text(protocol.cmd_label(), timeout=timeout),
+                self._try_text(protocol.cmd_pass(), timeout=timeout))
 
     def close(self) -> None:
         """Close the transport and reset all state."""

@@ -130,6 +130,34 @@ def test_disconnect():
     assert state.session is None
 
 
+def test_device_registration(connected):
+    # arch F2 / PR-6: the L/P registration values live in the device
+    # license area (visicom/AR09 strings are in NO host binary) -- the
+    # agent must be able to read them through MCP.
+    server, _ = connected
+    envelope = call(server, "device_registration")
+    assert envelope == {
+        "ok": True,
+        "label": "pipvisicom_work",
+        "pass": "AR09xF3ZoP",
+    }
+
+
+def test_device_registration_before_connect():
+    server = build_server(mock_state())
+    envelope = call(server, "device_registration")
+    assert envelope["ok"] is False
+    assert envelope["error_type"] == "DeviceError"
+
+
+def test_device_registration_tolerates_silence():
+    state = mock_state(extra={b"L\r": b"", b"P\r": b""})
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    envelope = call(server, "device_registration")
+    assert envelope == {"ok": True, "label": None, "pass": None}
+
+
 def test_operations_without_connect_fail():
     server = build_server(mock_state())
     envelope = call(server, "channel_open", channel=1)
@@ -1002,6 +1030,7 @@ def test_server_lists_all_tools():
     names = {tool.name for tool in asyncio.run(server.list_tools())}
     expected = {
         "device_connect", "device_disconnect", "device_status",
+        "device_registration",
         "channel_configure", "channel_open", "channel_close",
         "can_send", "can_receive", "capture", "bus_stats",
         "selftest",

@@ -282,7 +282,7 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   templates need `{+path}` + ResourceSecurity(reject_absolute_paths=
   False); template list via list_resource_templates; payload field
   `.content`), `prompts.py` (5 guided prompts), 8 `tools_*.py`
-  families = **38 MCP tools** (device 11, transmit 3, bomber 4,
+  families = **39 MCP tools** (device 12, transmit 3, bomber 4,
   filters 4, gateway 5, firmware 1, traces 3, dbc 7), `server.py` +
   `__main__.py` (stdio entry, `python -m canhacker` / console script
   `canhacker`).

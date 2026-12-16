@@ -38,18 +38,19 @@ Project config (`opencode.json` in the repo root):
 }
 ```
 
-## Tools (38)
+## Tools (39)
 
 Every tool returns the envelope `{"ok": true, ...}` or
 `{"ok": false, "error": ..., "error_type": ...}`.
 
-### Device (11)
+### Device (12)
 
 | Tool | Purpose |
 |------|---------|
 | `device_connect` | Open the COM port, read identity (V/VS/VH); applies saved gateway/filter config |
 | `device_disconnect` | Close the session |
 | `device_status` | Session state, identity, per-channel states |
+| `device_registration` | Read the device-side registration label/pass (L/P, probe-discovered; null when silent) |
 | `channel_configure` | Speed / FD speed / terminator — **before** open (latch rule) |
 | `channel_open` | Open a channel (`listen=True` for silent mode) |
 | `channel_close` | Close a channel; config commands work again |

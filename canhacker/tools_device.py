@@ -168,6 +168,20 @@ def register_device_tools(server: MCPServer,
 
     @server.tool()
     @guard
+    def device_registration(timeout: float = 1.0) -> dict:
+        """Read the device-side registration label and pass (L/P).
+
+        Probe-discovered commands (not in the 2021-12 spec): the values
+        live in the device license area -- ``visicom``/``AR09`` appear
+        in NO host binary. Silence is tolerated: a missing value comes
+        back as null.
+        """
+        session = state.require_session()
+        label, pass_key = session.read_registration(timeout=timeout)
+        return {"label": label, "pass": pass_key}
+
+    @server.tool()
+    @guard
     def channel_configure(
         channel: int,
         speed_index: int | None = None,
