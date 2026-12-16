@@ -90,3 +90,52 @@ def test_selftest_forces_gateway_off():
     assert batch.index(b"G10\r") < batch.index(b"O10\r")
     assert batch.index(b"G20\r") < batch.index(b"O20\r")
     s.close()
+
+
+def test_selftest_terminator_set_both_ways():
+    """terminator=False must actively turn the device terminators
+    OFF -- the old `if terminator:` guard left them latched from a
+    previous run (cycle J)."""
+    t = MockTransport(handler=loopback_echo)
+    s = DeviceSession(t)
+    s.connect(timeout=0.5)
+    run_loopback(s, repeat=1, timeout=0.3, terminator=False)
+    batch = b"".join(t.writes)
+    assert b"U10\r" in batch
+    assert b"U20\r" in batch
+    s.close()
+
+
+def test_selftest_drain_deadline_bounds_busy_bus():
+    """A continuous stream (gateway bounce, foreign traffic) used to
+    spin the stale-RX drain forever; the drain now gets the same
+    budget as the collect phase (cycle J)."""
+    import threading
+
+    class _BusyTransport(MockTransport):
+        """Once armed, EVERY read is an ack+RX chunk: the stale-RX
+        drain never sees a quiet poll (pure ack lines ended it)."""
+
+        armed = False
+
+        def read(self, timeout: float = 1.0,
+                 deadline: float | None = None) -> bytes:
+            if self.armed:
+                # valid RX line: t2 + id 123 + dlc 4 + DEADBEEF + ts
+                return b"\rt21234DEADBEEF0000\r"
+            return super().read(timeout, deadline)
+
+    t = _BusyTransport(handler=loopback_echo)
+    s = DeviceSession(t)
+    s.connect(timeout=0.5)
+    t.armed = True
+    done = threading.Event()
+
+    def run():
+        run_loopback(s, repeat=1, timeout=0.2)
+        done.set()
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    assert done.wait(2.0), "drain loop never ends on a continuous stream"
+    s.close()

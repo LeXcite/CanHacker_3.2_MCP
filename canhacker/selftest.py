@@ -58,15 +58,22 @@ def run_loopback(session: DeviceSession, *,
         protocol.cmd_gateway(2, False),
     ])
     for channel in (1, 2):
-        if terminator:
-            session.set_terminator(channel, True)
+        # unconditional: terminator=False must actively DISABLE the
+        # device resistors -- a guarded set left them latched ON from
+        # a previous run (cycle J)
+        session.set_terminator(channel, terminator)
         session.set_speed(channel, speed_index)
     session.open_channel(1)
     session.open_channel(2)
 
-    # drain stale RX before the run so matches belong to this test
-    while session.receive(timeout=0.01) is not None:
-        pass
+    # drain stale RX before the run so matches belong to this test;
+    # the deadline bounds a continuous stream (foreign traffic, a
+    # bounce the gateway-off has not caught yet) -- the old unbounded
+    # loop spun forever on a busy bus (cycle J)
+    drain_end = time.monotonic() + timeout
+    while time.monotonic() < drain_end:
+        if session.receive(timeout=0.01) is None:
+            break
 
     tx = CanFrame(channel=1, frame_id=frame_id, data=data)
     sent = 0

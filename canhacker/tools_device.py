@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from .analyzer import (
@@ -313,6 +314,14 @@ def register_device_tools(server: MCPServer,
             session, speed_index=speed_index, frame_id=frame_id,
             data=bytes.fromhex(data_hex), repeat=repeat,
             timeout=timeout, terminator=terminator)
+        # state sync (cycle J): the device gateways are now OFF; the
+        # saved config must follow, or the next device_connect
+        # silently re-enables the bounce (round 7). Rules and filters
+        # survive -- only the enable flag flips.
+        for channel in (1, 2):
+            cfg = state.gateway.get(channel)
+            if cfg.enabled:
+                state.gateway.set(replace(cfg, enabled=False))
         return {"passed": report.passed, "sent": report.sent,
                 "matched": report.matched,
                 "diagnostics": list(report.diagnostics)}

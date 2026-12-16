@@ -1037,6 +1037,25 @@ def test_paged_tools_reject_negative_paging():
     assert "offset" in bad_dbc["error"]
 
 
+def test_selftest_syncs_gateway_state_off():
+    """Cycle J: run_loopback forces the DEVICE gateways OFF; the
+    saved config must follow, or the next device_connect silently
+    re-enables the bounce (round 7). Rules/filters survive -- only
+    the enable flag flips."""
+    state = mock_state()
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    configured = call(server, "gateway_configure", channel=1,
+                      enabled=True, filters=[{"id": 0x123}])
+    assert configured["ok"] is True
+    assert state.gateway.get(1).enabled is True
+    call(server, "selftest")
+    synced = state.gateway.get(1)
+    assert synced.enabled is False
+    assert synced.filters          # the rule set survived
+    assert state.gateway.get(2).enabled is False
+
+
 def test_trace_write_round_trip(tmp_path):
     server = build_server(mock_state())
     target = str(tmp_path / "written.trc")
