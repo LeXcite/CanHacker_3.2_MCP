@@ -217,6 +217,12 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   CAN-Coder. LIN is stretch scope (phase 6S); CAN-Coder dropped.
 - **DECIDED (user):** working data in a folder separate from the repo:
   **`D:\Code\CanHackerData\`** (traces/, dbc/, protocol-samples/).
+- **DECIDED (user, 2026-12-17):** future GitHub repository =
+  **https://github.com/LeXcite/CanHacker_3.2_MCP** (local repo has NO
+  remote configured yet). **Publish rule: push/publish there ONLY on
+  the user's direct instruction — never publish/push on our own
+  initiative.** Creating the remote and the first push are also
+  user-triggered unless stated otherwise.
 - **SACRED RULE (user):** the device must stay fully working. Do NOT touch
   the firmware during development (no UBT rewrite, no force-boot jumper
   unless the user asks), do not break existing behavior. Probes against
