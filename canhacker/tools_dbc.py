@@ -7,6 +7,7 @@ from .crc import counter_crc_check, template_crc
 from .dbc import DbcDatabase, DbcError, MessageInfo
 from .harness import (
     ServerState,
+    check_paging,
     guard,
     message_dict,
     signal_dict,
@@ -57,6 +58,7 @@ def register_dbc_tools(server: MCPServer,
     @guard
     def dbc_list(path: str, offset: int = 0, limit: int = 100) -> dict:
         """List messages of a DBC (paged)."""
+        check_paging(offset, limit)
         db = _require(state, path)
         messages = (db.messages[offset:offset + limit] if limit
                     else db.messages[offset:])
@@ -92,6 +94,8 @@ def register_dbc_tools(server: MCPServer,
         ``decoded`` is null for rows the DBC cannot decode (unknown
         id, DLC mismatch, RTR).
         """
+        if limit is not None:
+            check_paging(0, limit)
         db = _require(state, dbc_path)
         trace = read_trace(path)
         rows = trace.rows if limit is None else trace.rows[:limit]

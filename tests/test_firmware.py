@@ -7,7 +7,7 @@ import pytest
 
 from canhacker.firmware import (
     FirmwareInfo,
-    firmware_list,
+    firmware_scan,
     parse_firmware_header,
 )
 
@@ -43,8 +43,8 @@ def test_fw2_variant_detected():
 
 @pytest.mark.skipif(not VENDOR_FW.is_dir(),
                     reason="vendor tree not present")
-def test_firmware_list_scans_and_sorts():
-    infos = firmware_list(VENDOR_FW)
+def test_firmware_scan_scans_and_sorts():
+    infos, _ = firmware_scan(VENDOR_FW)
     assert len(infos) == 13              # 13 files in the vendor tree
     devices = {info.device for info in infos}
     assert "CH3x/CH-P" in devices
@@ -65,9 +65,9 @@ def test_parse_header_rejects_file_without_section(tmp_path):
         parse_firmware_header(path)
 
 
-def test_firmware_list_missing_directory(tmp_path):
+def test_firmware_scan_missing_directory(tmp_path):
     with pytest.raises(OSError):
-        firmware_list(tmp_path / "nowhere")
+        firmware_scan(tmp_path / "nowhere")
 
 
 def test_firmware_info_to_dict():

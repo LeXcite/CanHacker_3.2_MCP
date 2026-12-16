@@ -101,7 +101,14 @@ class MockTransport:
 
 
 class SerialTransport:
-    """pyserial-backed transport for the live CAN-Hacker device."""
+    """pyserial-backed transport for the live CAN-Hacker device.
+
+    Thread safety: NOT internally synchronised. ``DeviceSession``
+    serialises all access with its RLock (the TX thread and the
+    capture/drain paths share one session), so a single
+    ``SerialTransport`` behind one session is safe; sharing one
+    transport across sessions without an external lock is not.
+    """
 
     def __init__(self, port: str, baudrate: int = 115200,
                  timeout: float = 0.15) -> None:
@@ -117,8 +124,13 @@ class SerialTransport:
     def open(self) -> None:
         if self.is_open:
             return
-        self._serial = serial.Serial(self.port, self.baudrate,
-                                     timeout=self._timeout)
+        try:
+            self._serial = serial.Serial(self.port, self.baudrate,
+                                         timeout=self._timeout)
+        except (serial.SerialException, OSError) as exc:
+            self._serial = None
+            raise TransportError(
+                f"cannot open {self.port}: {exc}") from exc
 
     def close(self) -> None:
         if self._serial is not None:
@@ -128,14 +140,25 @@ class SerialTransport:
                 self._serial = None
 
     def _reopen(self) -> None:
-        """COM8 dies mid-burst; reopen so the caller can retry."""
+        """COM8 dies mid-burst; reopen so the caller can retry.
+
+        A failed reopen drops the dead handle and raises
+        ``TransportError`` -- every caller sits inside an error path
+        that must surface the domain error, not a raw SerialException
+        (cycle H LOW).
+        """
         if self._serial is not None:
             try:
                 self._serial.close()
             except (serial.SerialException, OSError):
                 pass
-        self._serial = serial.Serial(self.port, self.baudrate,
-                                     timeout=self._timeout)
+        try:
+            self._serial = serial.Serial(self.port, self.baudrate,
+                                         timeout=self._timeout)
+        except (serial.SerialException, OSError) as exc:
+            self._serial = None
+            raise TransportError(
+                f"cannot reopen {self.port}: {exc}") from exc
 
     def write(self, data: bytes) -> None:
         if self._serial is None:
@@ -143,10 +166,15 @@ class SerialTransport:
         try:
             self._serial.write(data)
             self._serial.flush()
-        except (serial.SerialException, OSError):
-            self._reopen()
-            self._serial.write(data)
-            self._serial.flush()
+        except (serial.SerialException, OSError) as exc:
+            self._reopen()      # TransportError when the port is gone
+            try:
+                self._serial.write(data)
+                self._serial.flush()
+            except (serial.SerialException, OSError):
+                raise TransportError(
+                    f"write to {self.port} failed after reopen"
+                ) from exc
 
     def read(self, timeout: float = 1.0,
              deadline: float | None = None) -> bytes:
@@ -173,10 +201,14 @@ class SerialTransport:
             try:
                 available = self._serial.in_waiting
             except (serial.SerialException, OSError):
-                self._reopen()
+                self._reopen()   # TransportError when the port is gone
                 continue
             if available:
-                out += self._serial.read(available)
+                try:
+                    out += self._serial.read(available)
+                except (serial.SerialException, OSError) as exc:
+                    raise TransportError(
+                        f"read from {self.port} failed") from exc
                 end = min(time.monotonic() + 0.3, hard_end)
             elif now >= end:
                 break

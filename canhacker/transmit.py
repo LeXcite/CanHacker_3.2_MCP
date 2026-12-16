@@ -185,18 +185,6 @@ class TxEngine:
             raise ValueError(f"count must be >= 0, got {kwargs['count']}")
         return kwargs
 
-    def remove(self, task_id: int) -> None:
-        """Delete a task (its sends stop)."""
-        with self._lock:
-            if task_id not in self._records:
-                raise ValueError(f"unknown task {task_id}")
-            del self._records[task_id]
-
-    def clear(self) -> None:
-        """Delete all tasks."""
-        with self._lock:
-            self._records.clear()
-
     def status(self) -> list[dict]:
         """Per-task progress snapshot."""
         with self._lock:

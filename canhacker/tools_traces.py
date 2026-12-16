@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from .harness import (
     ServerState,
+    check_paging,
     guard,
     header_dict,
     row_dict,
@@ -23,6 +24,7 @@ def register_trace_tools(server: MCPServer,
     @guard
     def trace_read(path: str, offset: int = 0, limit: int = 50) -> dict:
         """Read a TEXT v2/v3 trace: header plus a page of rows."""
+        check_paging(offset, limit)
         trace = read_trace(path)
         rows = (trace.rows[offset:offset + limit] if limit
                 else trace.rows[offset:])
@@ -48,6 +50,7 @@ def register_trace_tools(server: MCPServer,
         ``text`` searches comments and the ASCII field
         case-insensitively; all active criteria must match.
         """
+        check_paging(0, limit if limit is not None else 0)
         trace = read_trace(path)
         rows = filter_rows(trace.rows, ids=ids, channels=channels,
                            start_s=start_s, end_s=end_s, text=text,

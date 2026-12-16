@@ -1021,6 +1021,22 @@ def test_trace_query_filters():
     assert all(row["channel"] == 2 for row in envelope["rows"])
 
 
+def test_paged_tools_reject_negative_paging():
+    """Cycle H: a negative offset/limit used to slice silently from
+    the END of the collection (Python semantics); now a typed error."""
+    server = build_server(mock_state())
+    bad_offset = call(server, "trace_read", path=str(AUDI), offset=-1)
+    assert bad_offset["ok"] is False
+    assert "offset" in bad_offset["error"]
+    bad_limit = call(server, "trace_query", path=str(AUDI), limit=-5)
+    assert bad_limit["ok"] is False
+    assert "limit" in bad_limit["error"]
+    call(server, "dbc_load", path=str(MQB))
+    bad_dbc = call(server, "dbc_list", path=str(MQB), offset=-1)
+    assert bad_dbc["ok"] is False
+    assert "offset" in bad_dbc["error"]
+
+
 def test_trace_write_round_trip(tmp_path):
     server = build_server(mock_state())
     target = str(tmp_path / "written.trc")

@@ -180,9 +180,18 @@ class DeviceSession:
                 pass
             self._state = DeviceState.DISCONNECTED
             raise
-        assert version.text is not None
-        assert serial_number.text is not None
-        assert hardware.hardware is not None
+        missing = [name
+                   for name, value in (
+                       ("version", version.text),
+                       ("serial number", serial_number.text),
+                       ("hardware", hardware.hardware))
+                   if value is None]
+        if missing:
+            # parser guarantees these for the three identity kinds;
+            # the check keeps a parser regression loud instead of
+            # building a half-empty identity (cycle H: assert -> raise)
+            raise DeviceError(
+                f"identity response missing: {', '.join(missing)}")
         self._identity = DeviceIdentity(
             firmware_version=version.text,
             serial_number=serial_number.text,

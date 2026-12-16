@@ -113,6 +113,16 @@ def fail(error: BaseException) -> dict:
             "error_type": type(error).__name__}
 
 
+def check_paging(offset: int, limit: int) -> None:
+    """Guard paged reads: a negative offset/limit would silently slice
+    from the END of the collection (Python semantics) instead of
+    erroring; ``limit=0`` stays the documented "no cap" value."""
+    if offset < 0:
+        raise ValueError(f"offset must be >= 0, got {offset}")
+    if limit < 0:
+        raise ValueError(f"limit must be >= 0, got {limit}")
+
+
 def guard(fn: Callable) -> Callable:
     """Wrap a tool: dict payload -> ok envelope; domain error -> fail."""
 

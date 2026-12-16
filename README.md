@@ -66,7 +66,7 @@ Every tool returns the envelope `{"ok": true, ...}` or
 |------|---------|
 | `transmit_start` | Periodic TX task (period, count; `count=0` = unlimited) |
 | `transmit_status` | Running tasks + progress |
-| `transmit_stop` | Stop a task by id |
+| `transmit_stop` | Stop the TX thread; progress stays readable via `transmit_status` |
 
 ### Bomber (4)
 

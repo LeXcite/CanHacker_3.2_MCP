@@ -8,17 +8,7 @@ Spec source (verbatim RU): ``docs/reference/text-protocol-ru.txt``.
 """
 from __future__ import annotations
 
-from enum import IntEnum
-
 from .models import CanFrame
-
-
-class FilterType(IntEnum):
-    """Filter type bit from the spec: 0 = 11-bit ID, 1 = 29-bit ID."""
-
-    BIT11 = 0
-    BIT29 = 1
-
 
 #: FD payload length -> wire DLC character (spec: 9-12, A-16, B-20, C-24,
 #: D-32, E-48, F-64). Classic lengths 0..8 encode as their own hex digit.
@@ -266,7 +256,11 @@ def cmd_send(frame: CanFrame) -> bytes:
         head = "TR" if frame.extended_id else "tR"
         id_text = (f"{frame.frame_id:08X}" if frame.extended_id
                    else f"{frame.frame_id:03X}")
-        assert frame.dlc is not None  # model validator guarantees this
+        if frame.dlc is None:
+            # the CanFrame validator guarantees dlc on RTR frames;
+            # this guard fires for frames built via model_construct
+            # and survives `python -O` where an assert would not
+            raise ValueError("rtr frame requires dlc")
         return _crlf(f"{head}{channel}{id_text}{frame.dlc:X}")
     if frame.fd:
         if frame.brs:

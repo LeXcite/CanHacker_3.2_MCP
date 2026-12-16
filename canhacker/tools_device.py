@@ -254,8 +254,10 @@ def register_device_tools(server: MCPServer,
         filtered_out = 0
         deadline = time.monotonic() + duration
         while time.monotonic() < deadline:
-            remaining = max(_POLL, deadline - time.monotonic())
-            frame = session.receive(timeout=min(_POLL, remaining))
+            # one _POLL-sized poll per lap; the loop condition checks
+            # the deadline. (The old max/min double clamp always
+            # evaluated to _POLL -- cycle H simplification.)
+            frame = session.receive(timeout=_POLL)
             if frame is None:
                 continue
             if state.filters.accepts(frame.channel, frame.frame_id):

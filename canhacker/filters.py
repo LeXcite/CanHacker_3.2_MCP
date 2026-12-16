@@ -47,13 +47,16 @@ class HwFilter:
             if not 0 <= value <= _ID_MAX:
                 raise ValueError(
                     f"{name} 0x{value:X} out of 29-bit range")
+        # precomputed filter side of the comparison (cycle H): the
+        # masked value never changes, only the candidate frame does
+        object.__setattr__(self, "_masked_id", self.frame_id & self.mask)
 
     @property
     def frame_type(self) -> int:
         return 1 if (self.frame_id | self.mask) > _ID_11_MAX else 0
 
     def accepts(self, frame_id: int) -> bool:
-        return (frame_id & self.mask) == (self.frame_id & self.mask)
+        return (frame_id & self.mask) == self._masked_id
 
     def to_dict(self) -> dict:
         return {"id": self.frame_id, "mask": self.mask}
@@ -80,7 +83,7 @@ class RangeFilter:
     def accepts(self, frame_id: int) -> bool:
         return self.low <= frame_id <= self.high
 
-    def to_dict(self) -> list:
+    def to_dict(self) -> list[int | bool]:
         return [self.low, self.high, self.exclude]
 
     @classmethod
@@ -108,15 +111,22 @@ class ChannelFilter:
             raise ValueError(
                 f"{len(self.hw)} hw filters exceed the "
                 f"{SLOTS_PER_CHANNEL} device slots per channel")
+        # precomputed halves (cycle H): accepts() runs per captured
+        # frame, the include/exclude split never changes
+        object.__setattr__(
+            self, "_includes",
+            tuple(r for r in self.ranges if not r.exclude))
+        object.__setattr__(
+            self, "_excludes",
+            tuple(r for r in self.ranges_exclude if r.exclude))
 
     def accepts(self, frame_id: int) -> bool:
         if self.hw and not any(h.accepts(frame_id) for h in self.hw):
             return False
-        includes = [r for r in self.ranges if not r.exclude]
+        includes = self._includes
         if includes and not any(r.accepts(frame_id) for r in includes):
             return False
-        return not any(r.exclude and r.accepts(frame_id)
-                       for r in self.ranges_exclude)
+        return not any(r.accepts(frame_id) for r in self._excludes)
 
     def to_dict(self) -> dict:
         return {

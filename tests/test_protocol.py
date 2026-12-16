@@ -200,6 +200,17 @@ def test_send_rtr():
     assert cmd_send(f29) == b"TR21ABCDEF00\r"
 
 
+def test_send_rtr_without_dlc_raises():
+    """The CanFrame validator guarantees dlc for RTR frames; the guard
+    fires when a frame bypasses validation (model_construct). An
+    explicit raise survives `python -O`, an assert does not (cycle H)."""
+    frame = CanFrame.model_construct(
+        channel=1, frame_id=0x123, data=b"", extended_id=False,
+        rtr=True, dlc=None, timestamp_ms=None)
+    with pytest.raises(ValueError, match="dlc"):
+        cmd_send(frame)
+
+
 def test_send_fd():
     # "dсiiildd" with FD length code: 12 bytes -> '9'
     f = CanFrame(channel=1, frame_id=0x123, data=bytes(12), fd=True)

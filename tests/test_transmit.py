@@ -87,36 +87,7 @@ def test_two_channels_independent_schedules():
     assert len(sent) == 4                  # only ch1 again
 
 
-# ------------------------------------------------------- remove/clear
-
-
-def test_remove_task_stops_its_sends():
-    engine, sent, _ = make_engine()
-    tx = engine.add(**task(period_ms=100))
-    engine.tick(0.0)
-    engine.remove(tx.task_id)
-    engine.tick(1.0)
-    assert len(sent) == 1
-
-
-def test_clear_removes_everything():
-    engine, sent, _ = make_engine()
-    engine.add(**task())
-    engine.add(**task(channel=2, frame_id=0x200))
-    engine.clear()
-    engine.tick(0.0)
-    assert sent == []
-    assert engine.all_done is True         # no tasks left
-
-
-def test_remove_unknown_id_raises():
-    engine, _, _ = make_engine()
-    with pytest.raises(ValueError):
-        engine.remove(99)
-
-
 # --------------------------------------------------------- validation
-
 
 def test_task_rejects_bad_period():
     engine, _, _ = make_engine()

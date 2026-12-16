@@ -93,6 +93,50 @@ class Trace(BaseModel):
     rows: tuple[TraceRow, ...]
 
 
+# Read cache (cycle H decision -- IMPLEMENT): golden traces are MBs and
+# one agent session hammers the same file through trace_read/
+# trace_query/dbc_decode_rows. Key: (mtime_ns, size); write_trace
+# invalidates explicitly so same-content rewrites never serve stale
+# bytes. Bounded FIFO so a long session cannot grow it unboundedly.
+_TRACE_CACHE: dict[str, tuple[int, int, Trace]] = {}
+_CACHE_MAX = 32
+
+
+def _cache_key(path: str | Path) -> str:
+    return str(Path(path))
+
+
+def read_trace(path: str | Path) -> Trace:
+    """Read a TEXT v2/v3 trace file (cached by mtime+size)."""
+    resolved = Path(path)
+    stat = resolved.stat()
+    key = _cache_key(resolved)
+    hit = _TRACE_CACHE.get(key)
+    if (hit is not None and hit[0] == stat.st_mtime_ns
+            and hit[1] == stat.st_size):
+        return hit[2]
+    lines = _split_lines(resolved.read_bytes())
+    if not lines:
+        raise ValueError("trace: empty file")
+    header, index = _parse_header(lines[0])
+
+    device_lines: list[str] = []
+    row_lines: list[str] = []
+    for line in lines[index:]:
+        if line.startswith("#"):
+            device_lines.append(line)
+        else:
+            row_lines.append(line)
+
+    header = header.model_copy(update={"device_lines": tuple(device_lines)})
+    trace = Trace(header=header,
+                  rows=tuple(_parse_row(line) for line in row_lines))
+    if len(_TRACE_CACHE) >= _CACHE_MAX:
+        _TRACE_CACHE.pop(next(iter(_TRACE_CACHE)))   # oldest insert
+    _TRACE_CACHE[key] = (stat.st_mtime_ns, stat.st_size, trace)
+    return trace
+
+
 def _parse_timestamp(raw: str) -> float:
     """``sec,frac`` (comma decimal separator) -> float seconds."""
     if "," in raw:
@@ -166,26 +210,6 @@ def _parse_row(line: str) -> TraceRow:
     )
 
 
-def read_trace(path: str | Path) -> Trace:
-    """Read a TEXT v2/v3 trace file."""
-    lines = _split_lines(Path(path).read_bytes())
-    if not lines:
-        raise ValueError("trace: empty file")
-    header, index = _parse_header(lines[0])
-
-    device_lines: list[str] = []
-    row_lines: list[str] = []
-    for line in lines[index:]:
-        if line.startswith("#"):
-            device_lines.append(line)
-        else:
-            row_lines.append(line)
-
-    header = header.model_copy(update={"device_lines": tuple(device_lines)})
-    return Trace(header=header,
-                 rows=tuple(_parse_row(line) for line in row_lines))
-
-
 def _format_row(row: TraceRow) -> str:
     data_hex = " ".join(f"{byte:02X}" for byte in row.data)
     pad_width = 8 if row.is_extended else 3
@@ -218,7 +242,11 @@ def write_trace(trace: Trace, path: str | Path) -> None:
     ]
     out.extend(header.device_lines)
     out.extend(_format_row(row) for row in trace.rows)
-    Path(path).write_bytes(("\r".join(out) + "\r").encode("latin-1"))
+    resolved = Path(path)
+    resolved.write_bytes(("\r".join(out) + "\r").encode("latin-1"))
+    # explicit invalidation: mtime/size alone could collide on a
+    # same-content fast rewrite (cycle H)
+    _TRACE_CACHE.pop(_cache_key(resolved), None)
 
 
 def read_comments(path: str | Path) -> dict[int, str]:

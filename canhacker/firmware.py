@@ -59,7 +59,7 @@ def _version_key(version: str) -> tuple:
         return (0,)
 
 
-def parse_firmware_header(path) -> FirmwareInfo:
+def parse_firmware_header(path: str | Path) -> FirmwareInfo:
     """Parse one .fw/.fw2 package header; payload size is measured."""
     raw = Path(path).read_bytes()
     cut = raw.find(_DATA_MARKER)
@@ -131,9 +131,3 @@ def firmware_scan(directory
         info.path))
     skipped.sort(key=lambda entry: entry["path"])
     return infos, skipped
-
-
-def firmware_list(directory) -> list[FirmwareInfo]:
-    """Scan a directory tree for .fw/.fw2 packages, sorted by identity."""
-    infos, _ = firmware_scan(directory)
-    return infos

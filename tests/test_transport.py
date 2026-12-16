@@ -3,6 +3,7 @@ import threading
 import time
 
 import pytest
+import serial
 
 from canhacker.transport import (
     MockTransport,
@@ -115,6 +116,104 @@ def test_serial_transport_construct_without_open():
     assert not t.is_open
     with pytest.raises(TransportError):
         t.write(b"V\r")
+
+
+# --------------------------------------------- error conversion (cycle H)
+
+class _DeadSerial:
+    """Fake serial where every operation raises SerialException."""
+
+    is_open = True
+
+    @property
+    def in_waiting(self) -> int:
+        raise serial.SerialException("dead")
+
+    def read(self, size: int = 1) -> bytes:
+        raise serial.SerialException("dead")
+
+    def write(self, data: bytes) -> None:
+        raise serial.SerialException("dead")
+
+    def flush(self) -> None:
+        raise serial.SerialException("dead")
+
+    def close(self) -> None:
+        pass
+
+
+class _ReadFailSerial:
+    """Bytes are pending but read() dies: the drain leaks the error."""
+
+    is_open = True
+
+    @property
+    def in_waiting(self) -> int:
+        return 64
+
+    def read(self, size: int = 1) -> bytes:
+        raise serial.SerialException("dead")
+
+    def write(self, data: bytes) -> None:
+        pass
+
+    def flush(self) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+
+def test_serial_write_fails_after_reopen_as_transport_error(monkeypatch):
+    """The retry write's SerialException must not leak raw -- the
+    session/guard error model speaks TransportError (cycle H LOW)."""
+    import canhacker.transport as ct
+    monkeypatch.setattr(ct.serial, "Serial", lambda *a, **k: _DeadSerial())
+    t = SerialTransport("FAKE", timeout=0.05)
+    t.open()
+    with pytest.raises(TransportError):
+        t.write(b"V\r")
+
+
+def test_serial_read_failure_raises_transport_error(monkeypatch):
+    import canhacker.transport as ct
+    monkeypatch.setattr(ct.serial, "Serial",
+                        lambda *a, **k: _ReadFailSerial())
+    t = SerialTransport("FAKE", timeout=0.05)
+    t.open()
+    with pytest.raises(TransportError):
+        t.read(0.1)
+
+
+def test_reopen_failure_raises_transport_error(monkeypatch):
+    """_reopen's constructor failure (port truly gone) surfaces as
+    TransportError instead of a raw SerialException."""
+    import canhacker.transport as ct
+    calls = {"n": 0}
+
+    def factory(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return _DeadSerial()      # open succeeds, write fails
+        raise serial.SerialException("port gone")
+
+    monkeypatch.setattr(ct.serial, "Serial", factory)
+    t = SerialTransport("FAKE", timeout=0.05)
+    t.open()
+    with pytest.raises(TransportError):
+        t.write(b"V\r")
+
+
+def test_open_failure_raises_transport_error(monkeypatch):
+    import canhacker.transport as ct
+
+    def factory(*args, **kwargs):
+        raise serial.SerialException("no port")
+
+    monkeypatch.setattr(ct.serial, "Serial", factory)
+    t = SerialTransport("FAKE")
+    with pytest.raises(TransportError):
+        t.open()
 
 
 # ------------------------------------------------------ flood / hard cap

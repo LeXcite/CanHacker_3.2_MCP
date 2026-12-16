@@ -347,3 +347,65 @@ def test_rtr_row_with_empty_data_reads_back(tmp_path):
     assert row.is_rtr is True
     assert row.dlc == 4
     assert row.data == b""
+
+
+# ---------------------------------------------------------------- cache
+
+def test_read_trace_caches_by_identity(tmp_path):
+    """Cycle H decision: repeated reads of an unchanged file reuse the
+    parsed Trace -- golden files are MBs and trace_query/read hammer
+    the same path in one session."""
+    path = tmp_path / "cache_a.trc"
+    path.write_bytes(ECUMASTER.read_bytes())
+    first = read_trace(path)
+    second = read_trace(path)
+    assert first is second
+
+
+def test_cache_invalidates_when_file_changes(tmp_path):
+    path = tmp_path / "cache_b.trc"
+    path.write_bytes(ECUMASTER.read_bytes())
+    first = read_trace(path)
+    assert first is read_trace(path)
+    # different content (and size) -> the cache must miss
+    path.write_bytes(
+        b"@ TEXT @ 2 @ 32 @ 1 @ 1 @ 1 @ 00:00:00.001 @\r"
+        b"0,000000\t1\t0004\t321\t8\t00 00 00 00 00 00 00 00\t"
+        b"00000000\t        \t\r"
+    )
+    second = read_trace(path)
+    assert second is not first
+    assert second.header.row_count == 1
+
+
+def test_write_trace_invalidates_the_cache(tmp_path):
+    """write_trace then read_trace must see the new bytes even when
+    mtime/size collide (same-content rewrite, fast loop)."""
+    path = tmp_path / "cache_c.trc"
+    path.write_bytes(ECUMASTER.read_bytes())
+    before = read_trace(path)
+    write_trace(before, path)        # same content, new write
+    after = read_trace(path)
+    assert after.rows == before.rows  # content identical...
+    assert after is not before        # ...but re-parsed, not stale
+
+
+def test_cache_eviction_bounds_memory(tmp_path):
+    from canhacker import traces as tr
+
+    def make(i: int) -> Path:
+        path = tmp_path / f"evict_{i}.trc"
+        path.write_bytes(
+            b"@ TEXT @ 2 @ 32 @ 1 @ 1 @ 1 @ 00:00:00.001 @\r"
+            b"0,000000\t1\t0004\t321\t8\t00 00 00 00 00 00 00 00\t"
+            b"00000000\t        \t" + b"x" * i + b"\r"
+        )
+        return path
+
+    first = make(0)
+    original = read_trace(first)
+    for i in range(1, tr._CACHE_MAX + 1):
+        read_trace(make(i))            # evicts the oldest entry
+    again = read_trace(first)          # cache miss -> re-parse
+    assert again is not original
+    assert again is read_trace(first)  # re-inserted, now served
