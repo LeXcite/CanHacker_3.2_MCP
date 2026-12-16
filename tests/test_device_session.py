@@ -3,6 +3,8 @@
 Covers: connect/identify, the post-open config latch rule, channel
 states, send/receive with interleaved RX frames, registration reads.
 """
+import threading
+
 import pytest
 
 from canhacker.device import (
@@ -342,4 +344,114 @@ def test_read_registration_tolerates_silence():
     label, key = s.read_registration()
     assert label is None
     assert key is None
+    s.close()
+
+
+# -------------------------------------------------------- endless flood
+
+class _FloodTransport:
+    """Transport with an endless instant RX stream (gateway bounce).
+
+    Identity commands get queued answers from ``ID``; every other read
+    yields one more RX frame line, instantly and forever -- the shape
+    that froze the session when the device echoed ~5000 fps on the
+    physical loopback (round 6).
+    """
+
+    def __init__(self) -> None:
+        self._open = False
+        self._pending: list[bytes] = []
+        self.writes: list[bytes] = []
+
+    @property
+    def is_open(self) -> bool:
+        return self._open
+
+    def open(self) -> None:
+        self._open = True
+
+    def close(self) -> None:
+        self._open = False
+
+    def write(self, data: bytes) -> None:
+        self.writes.append(data)
+        for prefix, response in ID.items():
+            if data.startswith(prefix):
+                self._pending.append(response)
+                return
+
+    def read(self, timeout: float = 1.0,
+             deadline: float | None = None) -> bytes:
+        if self._pending:
+            return self._pending.pop(0)
+        return b"t112300000042\r"
+
+
+def _flood_session() -> DeviceSession:
+    session = DeviceSession(_FloodTransport())
+    session.connect(timeout=0.5)
+    return session
+
+
+def _run_bounded(fn, timeout: float = 2.0):
+    """Run fn() on a daemon thread; the test fails if it hangs."""
+    done = threading.Event()
+    box: dict = {}
+
+    def run():
+        try:
+            box["value"] = fn()
+        except BaseException as error:  # noqa: BLE001
+            box["error"] = error
+        finally:
+            done.set()
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    assert done.wait(timeout), f"did not finish within {timeout}s (hang)"
+    if "error" in box:
+        raise box["error"]
+    return box.get("value")
+
+
+def test_send_terminates_under_endless_flood():
+    # round 6: with the gateway echoing ~5000 fps every read yielded
+    # data, so the _fire drain loop re-harvested forever and froze.
+    s = _flood_session()
+
+    def run():
+        s.open_channel(1)  # _fire drain under the flood
+        s.send(CanFrame(channel=1, frame_id=0x123), timeout=0.3)
+
+    _run_bounded(run)
+    frame = s.receive(timeout=0.3)  # frames queued during the drains
+    assert frame is not None
+    assert frame.frame_id == 0x123
+    s.close()
+
+
+def test_request_times_out_bounded_under_flood():
+    # _request must terminate too: no ack ever arrives, only frames.
+    s = _flood_session()
+
+    def run():
+        with pytest.raises(DeviceTimeout):
+            s.set_speed(2, 10, timeout=0.3)
+
+    _run_bounded(run)
+    s.close()
+
+
+def test_fire_commands_terminates_under_endless_flood():
+    s = _flood_session()
+    _run_bounded(lambda: s.fire_commands([b"G10\r"]))
+    s.close()
+
+
+def test_receive_returns_flooded_frame():
+    # regression guard: receive() still harvests the first frame
+    s = _flood_session()
+    frame = _run_bounded(lambda: s.receive(timeout=0.5))
+    assert frame is not None
+    assert frame.frame_id == 0x123
     s.close()

@@ -1,4 +1,7 @@
 """Tests for canhacker.transport -- MockTransport and SerialTransport."""
+import threading
+import time
+
 import pytest
 
 from canhacker.transport import (
@@ -112,3 +115,71 @@ def test_serial_transport_construct_without_open():
     assert not t.is_open
     with pytest.raises(TransportError):
         t.write(b"V\r")
+
+
+# ------------------------------------------------------ flood / hard cap
+
+class _FloodSerial:
+    """Fake serial whose RX buffer never empties.
+
+    A continuous stream (the gateway bounce echoed ~5000 fps on the
+    physical loopback) keeps ``in_waiting`` positive forever -- the
+    shape that hung the old per-chunk deadline extension.
+    """
+
+    is_open = True
+
+    @property
+    def in_waiting(self) -> int:
+        return 64
+
+    def read(self, size: int = 1) -> bytes:
+        return b"\xAA" * size
+
+    def write(self, data: bytes) -> None:
+        pass
+
+    def flush(self) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+
+def _flood_transport(monkeypatch, timeout: float = 0.05) -> SerialTransport:
+    import canhacker.transport as ct
+    monkeypatch.setattr(ct.serial, "Serial",
+                        lambda *a, **k: _FloodSerial())
+    t = SerialTransport("FAKE", timeout=timeout)
+    t.open()
+    return t
+
+
+def test_serial_read_flood_does_not_hang(monkeypatch):
+    # round 6: every received chunk extended the drain deadline by a
+    # quiet period, so a continuous stream never let read() return.
+    t = _flood_transport(monkeypatch)
+    done = threading.Event()
+    box: list = []
+
+    def run():
+        box.append(t.read(0.3))
+        done.set()
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    assert done.wait(2.0), "read() hangs under a continuous stream"
+    assert box and box[0]  # the flood bytes were harvested
+    t.close()
+
+
+def test_serial_read_deadline_caps_drain(monkeypatch):
+    # ``deadline`` (absolute monotonic time) caps the TOTAL drain even
+    # though the quiet-period extension would keep pushing it out.
+    t = _flood_transport(monkeypatch, timeout=5.0)
+    start = time.monotonic()
+    data = t.read(5.0, deadline=start + 0.2)
+    elapsed = time.monotonic() - start
+    assert data
+    assert elapsed < 1.0, f"deadline not honoured: {elapsed:.2f}s"
+    t.close()

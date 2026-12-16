@@ -33,7 +33,8 @@ class Transport(Protocol):
 
     def write(self, data: bytes) -> None: ...
 
-    def read(self, timeout: float = 1.0) -> bytes: ...
+    def read(self, timeout: float = 1.0,
+             deadline: float | None = None) -> bytes: ...
 
 
 class MockTransport:
@@ -88,7 +89,10 @@ class MockTransport:
         else:
             self._pending.append(b"\r")  # default: success ack
 
-    def read(self, timeout: float = 1.0) -> bytes:
+    def read(self, timeout: float = 1.0,
+             deadline: float | None = None) -> bytes:
+        # ``deadline`` is accepted for protocol symmetry; the scripted
+        # answers are instant, so there is nothing to cap.
         if self._dead:
             raise TransportError("mock transport is dead")
         if self._pending:
@@ -144,28 +148,37 @@ class SerialTransport:
             self._serial.write(data)
             self._serial.flush()
 
-    def read(self, timeout: float = 1.0) -> bytes:
+    def read(self, timeout: float = 1.0,
+             deadline: float | None = None) -> bytes:
         """Collect available bytes for up to ``timeout`` seconds.
 
         Drain pattern from the probes: the deadline extends by a quiet
         period on each received chunk, so a burst is read completely.
+        ``deadline`` (absolute monotonic time) caps the TOTAL drain;
+        without it the cap is ``start + timeout``. The cap is what
+        keeps a continuous stream (the gateway bounce echoed ~5000 fps
+        on the loopback, round 6) from extending the quiet-period
+        deadline forever and freezing the session.
         """
         if self._serial is None:
             raise TransportError("serial transport is not open")
         out = bytearray()
-        end = time.monotonic() + timeout
+        start = time.monotonic()
+        hard_end = deadline if deadline is not None else start + timeout
+        end = min(start + timeout, hard_end)
         while True:
+            now = time.monotonic()
+            if now >= hard_end:
+                return bytes(out)
             try:
                 available = self._serial.in_waiting
             except (serial.SerialException, OSError):
-                if time.monotonic() >= end:
-                    return bytes(out)
                 self._reopen()
                 continue
             if available:
                 out += self._serial.read(available)
-                end = time.monotonic() + 0.3
-            elif time.monotonic() >= end:
+                end = min(time.monotonic() + 0.3, hard_end)
+            elif now >= end:
                 break
             else:
                 time.sleep(0.005)

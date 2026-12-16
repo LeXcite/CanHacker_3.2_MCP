@@ -295,8 +295,10 @@ class DeviceSession:
                 self._stats.record_rx(frame)
                 return frame
             deadline = time.monotonic() + timeout
+            polled = False
             while True:
-                line = self._next_line(deadline)
+                line = self._next_line(deadline, final_poll=not polled)
+                polled = True
                 if line is None:
                     return None
                 parsed = parse_response(line)
@@ -326,8 +328,10 @@ class DeviceSession:
                 return
             self._transport.write(batch)
             deadline = time.monotonic() + timeout
+            polled = False
             while True:
-                line = self._next_line(deadline)
+                line = self._next_line(deadline, final_poll=not polled)
+                polled = True
                 if line is None:
                     return
                 parsed = parse_response(line)
@@ -391,8 +395,12 @@ class DeviceSession:
             self._require_connected()
             self._transport.write(command)
             deadline = time.monotonic() + timeout
+            polled = False
             while True:
-                line = self._next_line(deadline)
+                # final_poll only on the first iteration: one harvest
+                # at the deadline, then the drain commits (round 6).
+                line = self._next_line(deadline, final_poll=not polled)
+                polled = True
                 if line is None:
                     return
                 parsed = parse_response(line)
@@ -424,8 +432,10 @@ class DeviceSession:
             self._require_connected()
             self._transport.write(command)
             deadline = time.monotonic() + timeout
+            polled = False
             while True:
-                line = self._next_line(deadline)
+                line = self._next_line(deadline, final_poll=not polled)
+                polled = True
                 if line is None:
                     kinds = (expect if isinstance(expect, tuple)
                              else (expect,))
@@ -441,12 +451,17 @@ class DeviceSession:
                 if parsed.kind in kinds:
                     return parsed
 
-    def _next_line(self, deadline: float) -> bytes | None:
+    def _next_line(self, deadline: float, *,
+                   final_poll: bool = True) -> bytes | None:
         """Return the next complete line from the buffer/transport.
 
         Line terminators: CR or LF. An unterminated burst is flushed
         after a quiet period -- this firmware answers V without CRLF
-        (probe18 quirk) -- and once more at the deadline.
+        (probe18 quirk) -- and once more at the deadline. At the
+        deadline one final opportunistic harvest is allowed (MED-7)
+        unless ``final_poll`` is False: a caller draining in a loop
+        passes it only on its first iteration, so an endless RX
+        stream cannot make the loop harvest forever (round 6 freeze).
         """
         last_byte_at: float | None = None
         while True:
@@ -460,12 +475,12 @@ class DeviceSession:
                 line, self._buffer = self._buffer, b""
                 return line
             if now >= deadline:
-                # One final opportunistic poll: a frame already in
-                # flight when the window closed still counts. Without
-                # it, receive(timeout=0) would never touch the
-                # transport and a zero-window sweep would miss every
-                # echo (MED-7).
-                if not self._buffer:
+                if not self._buffer and final_poll:
+                    # One final opportunistic poll: a frame already in
+                    # flight when the window closed still counts. Without
+                    # it, receive(timeout=0) would never touch the
+                    # transport and a zero-window sweep would miss every
+                    # echo (MED-7).
                     try:
                         final = self._transport.read(_MIN_READ)
                     except TransportError as error:
@@ -473,13 +488,14 @@ class DeviceSession:
                             f"transport died: {error}") from error
                     if final:
                         self._buffer += final
+                        final_poll = False  # one harvest per call
                         continue
                 if self._buffer:
                     line, self._buffer = self._buffer, b""
                     return line
                 return None
             try:
-                chunk = self._transport.read(_READ_CHUNK)
+                chunk = self._transport.read(_READ_CHUNK, deadline=deadline)
             except TransportError as error:
                 raise DeviceError(f"transport died: {error}") from error
             if chunk:
