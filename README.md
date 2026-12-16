@@ -169,10 +169,15 @@ Design notes:
 - The device enforces a **latch rule**: configuration commands are
   ignored after `channel_open`; the session mirrors it so mistakes
   fail fast instead of vanishing.
-- **Ack policy (live probes):** firmware VB_2020_11_10r answers only
-  `S`/`C` (speed/close) with `Y` plus identity queries; `O`/`t`/`U`/
-  filters/gateway are silent. The session splits commands into
-  ack-required vs fire-and-forget accordingly.
+- **Ack policy (fw 2.2.8.67, live):** config/TX commands
+  (`S`/`O`/`C`/`G`/`F`/`f`/`t`...) answer with a lone CR; `U`
+  answers with BEL; identity queries answer with text. The driver
+  also tolerates the older bootloader dialect (VB_2020_11_10r:
+  only `S`/`C` with `Y`, everything else silent) -- commands are
+  split ack-required vs fire-and-forget so either stays in sync.
+- **RX timestamps** are a device-wide ms counter wrapping at 60000
+  (probe evidence in `docs/reference/device-session.md`); the
+  session reconstructs them to a monotonic value.
 - The TX engine thread shares the wire with tool calls: the session
   wraps send/receive/fire in an `RLock`; periodic timing starts after
   the actual send (no burst catch-up).

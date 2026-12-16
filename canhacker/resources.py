@@ -27,30 +27,37 @@ _PATH_SECURITY = ResourceSecurity(reject_absolute_paths=False)
 
 #: Embedded quick reference so the resource works without the repo.
 _SPEC_SUMMARY = """\
-CAN-Hacker 3.2 text protocol (2021-12 spec, firmware VB_2020_11_10r)
+CAN-Hacker 3.2 text protocol (2021-12 spec; live device fw 2.2.8.67,
+V answers "VG_23_11_2021")
 
 Commands are short ASCII strings terminated by CRLF on the USB CDC
-port. Ack policy (live probes): the firmware answers ONLY S (speed),
-C (close) with "Y", plus the V-family identity queries (V -> version,
-VS -> serial, VH -> hardware) and L/P registration text. Everything
-else (O/!O open, L listen, t/T/d/b TX, U terminator, F/f/FR filters,
-G/gF/gf/gS/gR gateway) is SILENT -- the driver treats them as
-fire-and-forget.
+port. Ack policy (fw 2.2.8.67, live probes): config/TX commands
+(S/O/C/U/G/F/f/t...) answer with a lone CR; U answers with BEL
+(\\x07); identity queries answer with text. The driver tolerates both
+dialects -- the older bootloader fw (VB_2020_11_10r) answered only
+S/C with "Y" and stayed silent for everything else -- so
+fire-and-forget commands consume any ack that arrives, and silence
+means success.
 
 Command map (see docs/reference/text-protocol-ru.txt for the full RU
-spec):
-  V / VS / VH          identity queries
-  S<c><ii>             set channel speed (index into SPEED_BPS)
-  C<c>                 close channel
-  O<c> / !O<c>         open channel (normal / listen)
-  t<c><id><l><data>    send 11-bit frame (T for 29-bit, d/b variants)
-  U<c><on>             120 Ohm terminator on/off
-  F<ii><t><val> / f... hardware filter id/mask; FR<ii> disable
-  G<c><s>[r]           gateway forwarding from channel c (0/1, rule)
-  gF/gf/gS/gR<c><ii>   gateway filter id/mask/enable/disable
+spec; "!"-prefixed variants are CAN-FD, not wired on this H01 device):
+  V / VS / VH           identity queries (version / serial / hardware)
+  L / P                 registration label / pass (probe-discovered)
+  S<c><ii>              set channel speed (index into SPEED_BPS)
+  C<c>                  close channel
+  O<c><0|1>             open channel (0 normal, 1 listen-only)
+  L<c>                  listen-only open (collides with the L label!)
+  t<c><id><l><data>     send frame: t 11-bit, T 29-bit, d/D FD, b/B
+                        FD+BRS, r/R RTR (no data)
+  U<c><0|1>             120 Ohm terminator on/off
+  F<ii><t><val> / f...  hardware filter id/mask; FR<ii> disable
+  G<c><s>[r]            gateway forwarding from channel c (0/1, rule)
+  gF/gf/gS/gR<c><ii>    gateway filter id/mask/enable/disable
 
-RX frames arrive as lines: t<channel><id-hex><dlc-hex><data-hex>
-<4-digit ms timestamp>. Unterminated bursts are flushed after a quiet
+RX frames arrive as lines: <head><channel><id-hex><dlc-hex>
+<data-hex><4-digit HEX ms timestamp>. The timestamp is a device-wide
+counter wrapping at 60000 ms; the session reconstructs it to a
+monotonic value. Unterminated bursts are flushed after a quiet
 period (the firmware answers V without CRLF sometimes).
 """
 

@@ -6,21 +6,19 @@ latch rule (spec: "после применения данной команды �
 команды игнорируются" after O/L) -- the session mirrors it so a config
 command sent after open fails fast instead of being silently dropped.
 
-Ack policy (live probes 19-20 on fw VB_2020_11_10r): the firmware
-acks ONLY S (speed) and C (close) with ``Y``, plus the V-family
-identity queries (version/serial/hardware) and L/P (registration
-text). EVERYTHING ELSE IS SILENT even with a 2s window: O/!O (open),
-L (listen -- collides with the label command!), t/T/d/b (TX), U
-(terminator), F/f/FR (filters), G/gF/gS/gR (gateway). The 2021-12
-spec promises "\\r" for most of them; this firmware does not. So the
-session splits commands in two:
+Ack policy (fw 2.2.8.67, V answers "VG_23_11_2021", live session
+rounds 6-9): config/TX commands (S/O/C/G/F/f/t...) answer with a
+lone CR; U answers with BEL (``\\x07``); identity queries answer
+with text. The driver tolerates both dialects -- the older
+bootloader fw (VB_2020_11_10r) answered only S/C with "Y" and was
+silent for everything else -- so commands are split in two:
 
 - **ack-required** (S, C, V-family): :meth:`DeviceSession._request`
   waits for a matching line, raises DeviceTimeout on silence.
 - **fire-and-forget** (O, L, t, U, ...): :meth:`DeviceSession._fire`
   drains a short grace window -- RX frames seen there queue for
-  receive(), an ack/unknown line is consumed (so spec firmware that
-  DOES answer stays in sync), silence means success.
+  receive(), an ack/unknown line is consumed (so either dialect
+  stays in sync), silence means success.
 
 Response handling: RX frames may interleave with acks; they are queued
 for :meth:`DeviceSession.receive`.
@@ -397,12 +395,13 @@ class DeviceSession:
 
     def _fire(self, command: bytes,
               timeout: float = _FIRE_GRACE) -> None:
-        """Send a command the firmware may not ack (O/t/U/F/G...).
+        """Send a command without waiting for a specific ack (O/t/U...).
 
         Drains a short grace window: RX frames seen there queue for
         receive(); any other line (ack or unknown text) is consumed so
-        spec-compliant firmware that DOES answer stays in sync;
-        silence means success (VB_2020_11_10r, probes 19-20).
+        both dialects stay in sync -- fw 2.2.8.67 answers with CR/BEL,
+        the old bootloader firmware was silent (probes 19-20); either
+        way, silence means success.
         """
         with self._lock:
             self._require_connected()
