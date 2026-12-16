@@ -104,7 +104,7 @@ def test_serial_transport_smoke():
     data = t.read(1.0)
     t.close()
     assert not t.is_open
-    assert b"VB_" in data  # live device answers V
+    assert data.startswith(b"V")  # version string (VB_ old / VG_ new fw)
 
 
 def test_serial_transport_construct_without_open():

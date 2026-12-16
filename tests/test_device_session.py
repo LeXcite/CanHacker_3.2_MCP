@@ -239,7 +239,7 @@ def test_send_queues_interleaved_rx():
     frame = s.receive(timeout=0.3)
     assert frame is not None
     assert frame.frame_id == 0x123
-    assert frame.timestamp_ms == 42
+    assert frame.timestamp_ms == 0x42
     s.close()
 
 
@@ -298,7 +298,7 @@ def test_receive_returns_interleaved_frame():
     assert frame.channel == 1
     assert frame.frame_id == 0x123
     assert frame.data == b"\x00"
-    assert frame.timestamp_ms == 42
+    assert frame.timestamp_ms == 0x42
     s.close()
 
 
@@ -318,7 +318,7 @@ def test_receive_multiple_frames_in_order():
     second = s.receive(timeout=0.3)
     assert first is not None and first.frame_id == 0x123
     assert second is not None and second.frame_id == 0x456
-    assert second.timestamp_ms == 43
+    assert second.timestamp_ms == 0x43
     s.close()
 
 

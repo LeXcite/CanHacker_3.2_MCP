@@ -185,7 +185,7 @@ def test_send_and_receive_roundtrip():
     assert frame["channel"] == 1
     assert frame["frame_id"] == 0x123
     assert frame["data_hex"] == "00"
-    assert frame["timestamp_ms"] == 42
+    assert frame["timestamp_ms"] == 0x42
 
 
 def test_send_bad_data_hex_fails(connected):
@@ -232,11 +232,15 @@ def test_capture_saves_trace(tmp_path):
 
 
 def _rx(*specs: tuple[int, bytes, int]) -> bytes:
-    """RX frame lines for a mock response: (frame_id, data, ts_ms)."""
+    """RX frame lines for a mock response: (frame_id, data, ts_ms).
+
+    The timestamp goes on the wire as 4 HEX digits (device format), so
+    ``ts_ms`` must be hex-encoded to round-trip through the parser.
+    """
     out = bytearray()
     for frame_id, data, ts in specs:
         out += (f"t1{frame_id:03X}{len(data):X}"
-                f"{data.hex()}{ts:04d}\r").encode()
+                f"{data.hex()}{ts:04X}\r").encode()
     return bytes(out)
 
 
@@ -1021,5 +1025,7 @@ def test_live_device_connect():
     server = build_server(ServerState())  # real SerialTransport
     envelope = call(server, "device_connect", port="COM8")
     assert envelope["ok"] is True
-    assert envelope["identity"]["firmware_version"].startswith("VB_")
+    # fw 2.2.8.67 answers V with the app version (VG_...); the old
+    # bootloader answered VB_... -- assert the version marker, not the fw.
+    assert envelope["identity"]["firmware_version"].startswith("V")
     call(server, "device_disconnect")

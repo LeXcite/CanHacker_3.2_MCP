@@ -5,7 +5,8 @@ The device answers a command with one of:
     ``Y`` on state-toggle commands -- probes 8/9);
   - an identity string (``V``/``VS``/``VH`` responses);
   - an RX frame line: the same wire format as TX commands plus a
-    4-digit millisecond timestamp (spec section "Приём данных из CAN").
+    4-digit HEX millisecond timestamp (spec section "Приём данных из
+    CAN"; every RX field is HEX -- fw 2.2.8.67 streams e.g. 0x69DA).
 
 Parsing is line-based; line splitting belongs to the transport/session
 layer. Malformed frame lines raise ``ValueError`` so the caller can
@@ -45,6 +46,7 @@ class ParsedResponse(BaseModel):
 _HW_RE = re.compile(r"^H(\d)(\d)$")
 _SERIAL_RE = re.compile(r"^S?([0-9A-Fa-f]{16})$")
 _VERSION_RE = re.compile(r"^V[A-Z]_")
+_TS_RE = re.compile(r"^[0-9A-Fa-f]{4}$")
 
 #: FD length characters (spec: 9-12, A-16, B-20, C-24, D-32, E-48, F-64).
 _FD_LEN_FROM_CHAR = {"9": 12, "A": 16, "B": 20, "C": 24, "D": 32,
@@ -65,8 +67,8 @@ def _parse_rx_frame(text: str) -> ParsedResponse:
 
     Layouts (spec "Приём данных из CAN"):
       t/T/d/D/b/B: head + channel + id(3|8 hex) + l(1) + data(2*l hex)
-                   + timestamp(4 digits)
-      r/R:         head + channel + id(3|8 hex) + l(1) + timestamp(4)
+                   + timestamp(4 HEX digits, ms)
+      r/R:         head + channel + id(3|8 hex) + l(1) + timestamp(4 HEX)
     """
     head = text[0]
     extended = head in "TRDB"
@@ -98,7 +100,7 @@ def _parse_rx_frame(text: str) -> ParsedResponse:
         pos = end
 
     ts = body[pos:pos + 4]
-    if len(ts) != 4 or not ts.isdigit():
+    if not _TS_RE.match(ts):
         raise ValueError(f"rx frame: bad timestamp in {text!r}")
 
     frame = CanFrame(
@@ -110,7 +112,7 @@ def _parse_rx_frame(text: str) -> ParsedResponse:
         fd=fd,
         brs=brs,
         dlc=dlc if rtr else None,
-        timestamp_ms=int(ts),
+        timestamp_ms=int(ts, 16),
     )
     return ParsedResponse(kind=ResponseKind.RX_FRAME, frame=frame)
 

@@ -70,7 +70,7 @@ def test_rx_classic_11bit():
     assert f.frame_id == 0x123
     assert f.data == b"\x00"
     assert f.extended_id is False
-    assert f.timestamp_ms == 42
+    assert f.timestamp_ms == 0x42
 
 
 def test_rx_classic_29bit():
@@ -94,7 +94,7 @@ def test_rx_rtr_11bit():
     assert f is not None
     assert f.rtr is True
     assert f.dlc == 0
-    assert f.timestamp_ms == 42
+    assert f.timestamp_ms == 0x42
 
 
 def test_rx_rtr_29bit():
@@ -104,7 +104,7 @@ def test_rx_rtr_29bit():
     assert f.rtr is True
     assert f.extended_id is True
     assert f.dlc == 8
-    assert f.timestamp_ms == 99
+    assert f.timestamp_ms == 0x99
 
 
 def test_rx_fd_with_length_code():
@@ -117,7 +117,7 @@ def test_rx_fd_with_length_code():
     assert f.fd is True
     assert f.brs is False
     assert len(f.data) == 12
-    assert f.timestamp_ms == 123
+    assert f.timestamp_ms == 0x123
 
 
 def test_rx_fd_brs_29bit():
@@ -131,14 +131,29 @@ def test_rx_fd_brs_29bit():
     assert f.extended_id is True
     assert f.frame_id == 0x7FF
     assert len(f.data) == 16
-    assert f.timestamp_ms == 4321
+    assert f.timestamp_ms == 0x4321
 
 
 def test_rx_frame_equality_with_model():
     r = parse_response(b"t11231000042\r")
     expected = CanFrame(channel=1, frame_id=0x123, data=b"\x00",
-                        timestamp_ms=42)
+                        timestamp_ms=0x42)
     assert r.frame == expected
+
+
+def test_rx_timestamp_is_hex_milliseconds():
+    # fw 2.2.8.67 streams the RX timestamp as 4 HEX digits (spec "tttt";
+    # every RX field is HEX). The live loopback frame t21234DEADBEEF69DA
+    # carries 0x69DA = 27100 ms. A decimal-only parser raised ValueError
+    # on the A-F digits and crashed the whole self-test send() drain.
+    r = parse_response(b"t21234DEADBEEF69DA\r")
+    assert r.kind == ResponseKind.RX_FRAME
+    f = r.frame
+    assert f is not None
+    assert f.channel == 2
+    assert f.frame_id == 0x123
+    assert f.data == bytes.fromhex("DEADBEEF")
+    assert f.timestamp_ms == 0x69DA
 
 
 # -------------------------------------------------------- error paths

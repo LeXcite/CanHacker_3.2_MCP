@@ -85,8 +85,8 @@ class CanFrame(BaseModel):
     ``rtr`` marks a remote frame (no payload; ``dlc`` required).
     ``fd``/``brs`` mark CAN-FD data frames (payload length from
     ``FD_DATA_LENGTHS``; ``brs`` requires ``fd``).
-    ``timestamp_ms`` is set on received frames only (4-digit device
-    timestamp in milliseconds).
+    ``timestamp_ms`` is set on received frames only (4-digit HEX
+    device timestamp in milliseconds, e.g. 0x69DA = 27100 ms).
     """
 
     model_config = ConfigDict(frozen=True)
