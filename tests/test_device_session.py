@@ -489,6 +489,73 @@ def test_chunked_bel_ack_does_not_swallow_the_next_ack():
     s.connect(timeout=0.5)
     s.fire_commands([b"G10\r", b"G20\r"])
     s.set_terminator(1, True)
-    s.set_speed(1, 10)            # RED: DeviceTimeout here
+    s.set_speed(1, 10)            # regression guard: the ack survives
+    assert s.speed_bps(1) == 500_000
+    s.close()
+
+
+# ------------------------------------------------------ junk / tails
+
+def test_truncated_rx_tail_does_not_tear_open_channel():
+    # CR HIGH-1 (probe 1): a partial RX tail at a flush boundary (the
+    # bus went quiet mid-line) used to raise ValueError out of the
+    # _fire drain -- O was already on the wire, so the host thought
+    # CLOSED while the device sat OPEN+latched. The drain must drop
+    # the junk tail, count it, and finish the command.
+    def handler(request: bytes):
+        if request in ID:
+            return ID[request]
+        if request.startswith(b"O"):
+            return b"t21234DEADBEEF6"   # truncated echo: no CR, 1 ts digit
+        return b"\r"
+
+    s = connected_session(handler=handler)
+    s.open_channel(1)                   # junk tail must not tear it
+    assert s.channel_state(1) == ChannelState.OPEN
+    assert s.stats.counters(2).errors == 1   # junk counted, not fatal
+    s.close()
+
+
+def test_junk_rx_line_is_dropped_and_good_frame_survives():
+    # PR-1: one bad line (ZZ data) used to tear the whole send(); the
+    # good echo in the same chunk must still reach receive().
+    def handler(request: bytes):
+        if request in ID:
+            return ID[request]
+        if request.startswith(b"t"):
+            return (b"t11234ZZ000042\r"       # junk: data not hex
+                    b"t21234DEADBEEF0042\r")  # good echo, ts=0x42
+        return b"\r"
+
+    s = connected_session(handler=handler)
+    s.set_speed(1, 10)
+    s.set_speed(2, 10)
+    s.open_channel(1)
+    s.open_channel(2)
+    s.send(CanFrame(channel=1, frame_id=0x123,
+                    data=bytes.fromhex("DEADBEEF")),
+           timeout=0.3)                 # junk line must not tear it
+    frame = s.receive(timeout=0.3)
+    assert frame is not None
+    assert frame.channel == 2
+    assert frame.frame_id == 0x123
+    assert frame.data == bytes.fromhex("DEADBEEF")
+    assert frame.timestamp_ms == 0x42
+    assert s.stats.counters(1).errors == 1   # junk counted
+    s.close()
+
+
+def test_junk_line_before_ack_does_not_tear_set_speed():
+    # _request path: junk (bad channel char) ahead of the CR ack must
+    # be skipped, not fatal.
+    def handler(request: bytes):
+        if request in ID:
+            return ID[request]
+        if request.startswith(b"S"):
+            return b"t3123400000042\r" + b"\r"   # junk channel, then ack
+        return b"\r"
+
+    s = connected_session(handler=handler)
+    s.set_speed(1, 10)                  # junk before ack must not tear it
     assert s.speed_bps(1) == 500_000
     s.close()

@@ -30,7 +30,7 @@ from __future__ import annotations
 import threading
 import time
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from enum import Enum
 
 from . import protocol
@@ -296,23 +296,22 @@ class DeviceSession:
         """
         with self._lock:
             self._require_identified()
-            if self._rx:
-                frame = self._rx.popleft()
-                self._stats.record_rx(frame)
+            frame = self._pop_rx()
+            if frame is not None:
                 return frame
             deadline = time.monotonic() + timeout
-            polled = False
-            while True:
-                line = self._next_line(deadline, final_poll=not polled)
-                polled = True
-                if line is None:
-                    return None
-                parsed = parse_response(line)
-                if parsed.kind == ResponseKind.RX_FRAME:
-                    assert parsed.frame is not None
-                    self._stats.record_rx(parsed.frame)
-                    return parsed.frame
-                # acks / unknown noise: skip and keep waiting
+            self._drain_lines(
+                deadline,
+                lambda parsed: parsed.kind == ResponseKind.RX_FRAME)
+            return self._pop_rx()
+
+    def _pop_rx(self) -> CanFrame | None:
+        """Pop the oldest queued RX frame, counting it once (P3.6)."""
+        if not self._rx:
+            return None
+        frame = self._rx.popleft()
+        self._stats.record_rx(frame)
+        return frame
 
     def fire_commands(self, commands: Iterable[bytes],
                       timeout: float = 0.02) -> None:
@@ -334,18 +333,9 @@ class DeviceSession:
                 return
             self._transport.write(batch)
             deadline = time.monotonic() + timeout
-            polled = False
-            while True:
-                line = self._next_line(deadline, final_poll=not polled)
-                polled = True
-                if line is None:
-                    return
-                parsed = parse_response(line)
-                if parsed.kind == ResponseKind.RX_FRAME:
-                    assert parsed.frame is not None
-                    self._rx.append(parsed.frame)
-                    continue
-                return  # ack/unknown line consumed; stop draining
+            self._drain_lines(
+                deadline,
+                lambda parsed: parsed.kind != ResponseKind.RX_FRAME)
 
     # --------------------------------------------------------- internal
 
@@ -401,20 +391,55 @@ class DeviceSession:
             self._require_connected()
             self._transport.write(command)
             deadline = time.monotonic() + timeout
-            polled = False
-            while True:
-                # final_poll only on the first iteration: one harvest
-                # at the deadline, then the drain commits (round 6).
-                line = self._next_line(deadline, final_poll=not polled)
-                polled = True
-                if line is None:
-                    return
+            self._drain_lines(
+                deadline,
+                lambda parsed: parsed.kind != ResponseKind.RX_FRAME)
+
+    def _drain_lines(self, deadline: float,
+                     on_line: Callable[[ParsedResponse], bool]
+                     ) -> ParsedResponse | None:
+        """Read lines until ``on_line`` stops the drain or the deadline.
+
+        Returns the parsed line that stopped the drain, or None when
+        the deadline expired first. RX frames seen on the way are
+        queued for :meth:`receive`. A malformed line -- the idle or
+        deadline flush of a PARTIAL tail when the bus goes quiet
+        mid-line (CR HIGH-1) -- is counted against its channel and
+        dropped, so one bit-rot line cannot tear a whole capture, TX
+        task or bomber sweep.
+
+        The MED-7 one-harvest rule lives here: ``final_poll`` is
+        granted only on the first iteration, so an endless RX stream
+        cannot make the loop harvest forever (round 6 freeze).
+        """
+        polled = False
+        while True:
+            line = self._next_line(deadline, final_poll=not polled)
+            polled = True
+            if line is None:
+                return None
+            try:
                 parsed = parse_response(line)
-                if parsed.kind == ResponseKind.RX_FRAME:
-                    assert parsed.frame is not None
-                    self._rx.append(parsed.frame)
-                    continue
-                return  # ack/unknown line consumed; stop draining
+            except ValueError:
+                self._record_junk(line)
+                continue
+            if (parsed.kind == ResponseKind.RX_FRAME
+                    and parsed.frame is not None):
+                self._rx.append(parsed.frame)
+            if on_line(parsed):
+                return parsed
+
+    def _record_junk(self, line: bytes) -> None:
+        """Count an unparseable RX line against its channel, when known.
+
+        Only RX-head lines fail to parse (the parser raises ValueError
+        solely from ``_parse_rx_frame``), so the channel char is at
+        ``line[1]`` whenever the line is long enough; anything else is
+        dropped silently.
+        """
+        if (len(line) > 1 and line[0:1] in b"tTrRdDbB"
+                and line[1:2] in b"12"):
+            self._stats.record_error(1 if line[1] == 0x31 else 2)
 
     def _try_text(self, command: bytes, timeout: float = 1.0) -> str | None:
         """Read a free-text answer (L/P); None when the device is silent."""
@@ -438,30 +463,21 @@ class DeviceSession:
             self._require_connected()
             self._transport.write(command)
             deadline = time.monotonic() + timeout
-            polled = False
-            while True:
-                line = self._next_line(deadline, final_poll=not polled)
-                polled = True
-                if line is None:
-                    kinds = (expect if isinstance(expect, tuple)
-                             else (expect,))
-                    pretty = "/".join(kind.value for kind in kinds)
-                    raise DeviceTimeout(
-                        f"no {pretty} response within {timeout}s")
-                parsed = parse_response(line)
-                if parsed.kind == ResponseKind.RX_FRAME:
-                    assert parsed.frame is not None
-                    self._rx.append(parsed.frame)
-                    continue
-                kinds = expect if isinstance(expect, tuple) else (expect,)
-                if parsed.kind in kinds:
-                    return parsed
+            kinds = expect if isinstance(expect, tuple) else (expect,)
+            stopping = self._drain_lines(
+                deadline, lambda parsed: parsed.kind in kinds)
+            if stopping is None:
+                pretty = "/".join(kind.value for kind in kinds)
+                raise DeviceTimeout(
+                    f"no {pretty} response within {timeout}s")
+            return stopping
 
     def _next_line(self, deadline: float, *,
                    final_poll: bool = True) -> bytes | None:
         """Return the next complete line from the buffer/transport.
 
-        Line terminators: CR or LF. An unterminated burst is flushed
+        Line terminators: CR, LF, or BEL (see ``_split_first_line``).
+        An unterminated burst is flushed
         after a quiet period -- this firmware answers V without CRLF
         (probe18 quirk) -- and once more at the deadline. At the
         deadline one final opportunistic harvest is allowed (MED-7)

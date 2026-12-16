@@ -10,7 +10,9 @@ The device answers a command with one of:
 
 Parsing is line-based; line splitting belongs to the transport/session
 layer. Malformed frame lines raise ``ValueError`` so the caller can
-decide whether to resync or fail.
+decide whether to resync or fail. DeviceSession's drain loops take the
+resync branch: a malformed line is dropped (counted against its
+channel), never fatal to the operation in progress.
 """
 from __future__ import annotations
 
