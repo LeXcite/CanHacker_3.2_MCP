@@ -153,3 +153,37 @@ Suite at cycle 25: **308 passed, 2 skipped (live COM8), 94%
 coverage**, ruff clean. The reviewer's "what is good" list (CRC
 check value, deadlock-free lock order, daemon-thread hygiene,
 COM8-quirk tolerance, envelope convention) needed no changes.
+
+## Live firmware cycles (26-29, fw 2.2.8.67 batch)
+
+The user flashed the **app firmware 2.2.8.67** via UBT (V answered
+`VG_23_11_2021`; the old `VB_2020_11_10r` was the **bootloader**
+version). The app speaks the full 2021-12 spec dialect: CR acks, BEL
+for U, RX streams automatically. Rounds 6-8 (spikes
+`raw_loopback6/7/8.py`, commit `5dabf05`) mapped the dialect, the
+gateway-bounce flood, and proved the session layer live; rounds 9
+fixed the live path in four TDD cycles:
+
+| Cycle | Commit | Change | RED evidence | GREEN evidence |
+|-------|--------|--------|--------------|----------------|
+| 26 | `8b716b9` | RX timestamp is 4-digit **HEX** (`69DA`=27100 ms): parser `_TS_RE` + `int(ts, 16)`; decimal-expectation tests reconciled (0042→66, 0099→153, 0123→291, 4321→17185); live-firmware test assertions made fw-agnostic (VG_/VB_) | 10 failures: `ValueError: bad timestamp in 't21234DEADBEEF69DA'` + 9 decimal assertions | 311 passed |
+| 27 | `a6e1bf8` | `SerialTransport.read()` flood cap (total drain bounded by `deadline` / `start+timeout`; per-chunk quiet extension clamped); `_next_line` passes the session deadline; `_fire`/`fire_commands`/`_request`/`receive` allow the MED-7 final poll **once per drain loop** (`final_poll` flag) | 5 failures: read() hang under continuous stream (watchdog), `TypeError` on `deadline=`, 3 session drain hangs (endless-flood transport) | 317 passed; flood files 8.5 s (RED: 89.7 s spinners) |
+| 28 | `36983ad` | `run_loopback` forces both gateways **off** before open (round 7: ON + loopback = ~5000 fps software feedback loop; state persists across port opens) | `b"G10\r"` absent from the recorded write batch | 318 passed |
+| 29 | `8625273` | **BEL terminates its own line** (`_split_first_line` splits CR/LF/`0x07`): a chunked `BEL+CR` (U-ack merged with the next CR ack) swallowed the CR, so the next `_request` timed out | `DeviceTimeout: no ok/yes response within 1.0s` on `set_speed` after `fire_commands(G)` + `set_terminator(U)` (chunked-BEL transport reproduces the live merge) | 319 passed + **LIVE self-test `passed=True sent=3 matched=3 in 1.27s`** |
+
+### P3.9 acceptance (live, via MCP tools only)
+
+`device_connect` -> `channel_configure` x2 (500k + terminator) ->
+`channel_open` x2 -> `transmit_start` (100 ms periodic, 0x1C8/
+CAFEF00D) -> `capture(1.5s, save_as)` -> **5 echoes on CH2** (hex
+timestamps parsed, e.g. 57508/57889 ms), trace saved
+(`CanHackerData/traces/p39_acceptance.trc`) -> `trace_read` 5 rows
+-> `transmit_stop`/`transmit_status` (sent=5) -> `device_disconnect`.
+
+Suite at cycle 29: **319 passed, 95% coverage**, ruff clean.
+Closes P0.4, P3.7 (real-device run), P3.9.
+
+Cost-model note (review backlog): effective TX rate =
+1/(period + `_FIRE_GRACE` 0.15 s) plus lock contention with the
+capture loop -- a 100 ms period stretched to ~330 ms under capture.
+Acceptance passed; the trade-off is recorded, not fixed.

@@ -347,3 +347,96 @@ handling mechanism changed").
 5. Decide architecture (own text driver vs carbus-lib re-target) after 1.
 6. P1.7: which shipped fw (2.2.8.67 vs 2.3.24.122) carries build string
    `VB_2020_11_10r` — needs [Data] decompression.
+
+## 2026-12-16/17 — rounds 6-9: fw 2.2.8.67 app firmware — RX awakens, spec dialect, self-test PASS
+
+Supersedes the pending-experiments list above: the loopback cable was
+found and wired (CH1<->CH2), the power-cycle question became moot,
+and the architecture decision (own text driver) is confirmed live.
+
+### The firmware flash (user, via UBT)
+
+- UBT flashed the **app firmware 2.2.8.67** and reported "Bootloader
+  version: 2020_11_10r" — the old `V` answer `VB_2020_11_10r` was the
+  **bootloader** version all along; the Y-ack/silence dialect belonged
+  to it, which is what masked RX for the whole probe era.
+- CBA device selection "CAN-Hacker v3.x CCL (Dual channel CAN, LIN)"
+  confirmed the host side: `COM8 | Opened | SN: 0000000000000E89 |
+  HW: CH-3.2 / FW: 2.2.8.67`.
+- After the flash `V` answers `VG_23_11_2021` (app version) and the
+  device streams RX automatically.
+
+### Round 6 (`spikes/raw_loopback6.py`) — spec dialect + RX works
+
+- The app speaks the full 2021-12 spec dialect: config/TX commands
+  ack with `\r`; `U` acks with BEL (`\x07`); identity V/VS/VH as
+  documented. Every "silent command" probe result was a bootloader
+  artifact.
+- TX on CH1 -> RX stream on CH2: `t21234DEADBEEF<4hex-ts>\r` — the
+  RX wire format from the spec, **timestamp in 4 HEX digits**
+  (`69DA`/`3F1E` contain A-F; spec says every RX field is HEX).
+- Found `SerialTransport.read()` hang: the per-chunk +0.3 s quiet
+  extension never returns under a continuous stream.
+
+### Round 7 (`spikes/raw_loopback7.py`) — gateway bounce identified
+
+- Gateway ON + physical loopback = ~5000 fps software feedback loop
+  (A baseline: 10686 frames in the window); the echo re-enters the
+  gateway and bounces CH1<->CH2 forever, exceeding bus capacity.
+- `G10 G20` (gateway OFF) -> exactly 1 echo per TX. Gateway state
+  persists across port opens (DTR-independent), like the latch state.
+
+### Round 8 (`spikes/raw_loopback8.py`) — session layer E2E
+
+- `DeviceSession` over `SerialTransport` on the live device:
+  connect OK (`VG_23_11_2021` / `S0000000000000E89` / `H01`),
+  set_speed x2, open x2, 1 TX -> 1 RX echo `(2, 0x123, deadbeef)`,
+  no hang (gateway OFF). The ack/fire split survives the dialect
+  change (CR/BEL acks are consumed by `_fire` fine).
+
+### Round 9 (`spikes/selftest_live.py`) — live-path fixes + self-test PASS
+
+Four TDD cycles (see `docs/releases/0.2.0/tdd.md` cycles 26-29):
+
+1. **RX timestamp = 4-digit HEX**: parser switched from
+   `ts.isdigit()`/`int(ts)` to `_TS_RE` + `int(ts, 16)`; the live
+   frame `t21234DEADBEEF69DA` (0x69DA = 27100 ms) used to raise
+   `ValueError` and crash the whole self-test send() drain.
+2. **read() flood cap**: total drain bounded by a `deadline` argument
+   (or `start + timeout`); the per-chunk quiet extension is clamped
+   to it; `_next_line` passes the session deadline through.
+3. **One-harvest final poll**: `_fire`/`fire_commands`/`_request`/
+   `receive` allow the MED-7 deadline poll only on their first
+   iteration — an endless RX stream can no longer make a drain loop
+   harvest forever (the OS buffer refills at ~120 KB/s).
+4. **BEL terminates its own line**: `_split_first_line` splits on
+   CR/LF/**BEL**. fw 2.2.8.67 acks `U` with a lone BEL; when it
+   merged with the next command's CR ack in one chunk, the CR was
+   swallowed as the BEL's terminator and the next `_request` timed
+   out (live `set_speed` failure that motivated the fix).
+5. **`run_loopback` forces both gateways OFF** before open (latch
+   rule) so the self-test is clean regardless of the persisted
+   device gateway state.
+
+**Live self-test: `passed=True sent=3 matched=3 in 1.27s`.**
+
+### P3.9 acceptance (live, via MCP tools only)
+
+connect -> configure x2 (500k + terminator) -> open x2 ->
+`transmit_start` (100 ms periodic 0x1C8/CAFEF00D) -> `capture(1.5s,
+save_as)` -> **5 echoes on CH2** (hex timestamps parsed) -> trace
+saved (`CanHackerData/traces/p39_acceptance.trc`) -> `trace_read`
+5 rows -> `transmit_stop`/`status` (sent=5) -> disconnect clean.
+Cost-model note: effective TX rate = 1/(period + 0.15 s fire grace)
+plus capture-loop lock contention — a 100 ms period stretched to
+~330 ms under capture. Recorded, not fixed.
+
+### Live response map (fw 2.2.8.67 — supersedes the VB_ map above)
+
+- `V` -> `VG_23_11_2021\r`; `VS` -> `S0000000000000E89\r`;
+  `VH` -> `H01\r` (no CRLF on V was a bootloader quirk).
+- Config/TX (S/O/C/G/F/f/t...) -> `\r`; `U` -> `\x07` (BEL).
+- RX lines: `t/T/d/D/b/B` + channel + id(3|8 hex) + dlc char +
+  data hex + **4-digit HEX ms timestamp** + CR.
+- The old VB_ map (Y-acks, silence, no CRLF on V) = bootloader
+  dialect, kept above for history.

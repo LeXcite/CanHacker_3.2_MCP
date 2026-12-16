@@ -26,7 +26,9 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
 - [x] P0.3 [D] Confirm options via device read: expect CAN-only (no LIN/CAN-Coder)
       — VH -> `H01` (Y=0: no extensions, X=1: CH 3.x family); no FD, no LIN,
       no CAN-Coder bits; user confirmed no LIN module
-- [ ] P0.4 [D] Self-test baseline: CH1-CH2 loopback cable, frame appears on CH2
+- [x] P0.4 [D] Self-test baseline: CH1-CH2 loopback cable, frame appears on CH2
+      — DONE: live run on fw 2.2.8.67, selftest passed=True 3/3 (1.27s);
+      RX hex timestamps + gateway-off + BEL line-terminator fixes landed
 - [x] P0.5 [U] Tech stack DECIDED: Python (pyserial + mcp + cantools)
 - [x] P0.6 [U] Data folder DECIDED: D:\Code\CanHackerData (traces/, dbc/, protocol-samples/)
 - [ ] P0.7 [D] Set up COM sniffing: proxy or USBPcap ready for live capture
@@ -101,13 +103,22 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
       DeviceSession.send/receive + speed tracking; bus_stats tool;
       capture reports load_percent from configured bitrate
 - [x] P3.7 [M->D] Self-test scenario (CH1-CH2 loopback) + real-device run
-      — DONE (mock): canhacker/selftest.py run_loopback + selftest
-      tool with diagnostics; REAL-DEVICE run deferred to tomorrow
-      (needs the loopback cable)
+      — DONE: canhacker/selftest.py run_loopback (mock tests) + LIVE run
+      on fw 2.2.8.67: passed=True sent=3 matched=3 in 1.27s. Required
+      fixes: RX timestamp is 4-digit HEX (parser), run_loopback forces
+      gateways OFF (round 7 bounce), BEL terminates its own line
+      (U-ack merge swallowed the next CR ack)
 - [x] P3.8 [M] Throughput stress test at 4000/8000 fps on mock transport
       — DONE: CaptureBuffer 8000-frame stress + 8000-line RX queue
       drain tests
-- [ ] P3.9 [D] Capture+transmit acceptance on real device
+- [x] P3.9 [D] Capture+transmit acceptance on real device
+      — DONE (live, via MCP tools only): connect -> configure/open x2 ->
+      transmit_start (100ms periodic, 0x1C8/CAFEF00D) -> capture(1.5s)
+      -> 5 echoes on CH2 (hex timestamps parsed), trace saved
+      (p39_acceptance.trc) -> trace_read 5 rows -> disconnect clean.
+      Note: effective TX rate = 1/(period + fire grace) -- the 0.15s
+      _fire drain + lock contention with capture stretches a 100ms
+      period to ~330ms; cost model, not a bug (review backlog note)
 
 ## Phase 4 — Traces
 

@@ -1,5 +1,49 @@
 # Changelog
 
+## Unreleased (fw 2.2.8.67 live batch)
+
+The user flashed the **app firmware 2.2.8.67** via UBT (V answers
+`VG_23_11_2021`; the old `VB_2020_11_10r` was the **bootloader**).
+The app speaks the full 2021-12 spec dialect: CR acks, BEL for U, RX
+streams automatically. Four TDD cycles (26-29, commits
+`8b716b9..8625273`) fixed the live path; 319 tests, 95% coverage,
+ruff clean. Live self-test passes 3/3; P3.9 capture+transmit
+acceptance done via MCP tools only.
+
+### Fixed
+
+- **RX timestamp is 4-digit HEX** (`69DA` = 27100 ms): the parser was
+  decimal-only and raised `ValueError` on the A-F digits, crashing
+  the live RX path. (`parser.py` `_TS_RE` + `int(ts, 16)`; model
+  docstring and test expectations reconciled.)
+- **`SerialTransport.read()` flood cap**: the per-chunk +0.3 s quiet
+  extension never returned under a continuous stream (gateway bounce
+  ~5000 fps froze the session). Total drain is now capped by a
+  `deadline` argument (or `start + timeout`); `_next_line` passes the
+  session deadline through.
+- **One-harvest final poll**: `_fire`/`fire_commands`/`_request`/
+  `receive` allow the MED-7 deadline poll only on their first
+  iteration, so an endless RX stream cannot make a drain loop
+  harvest forever.
+- **BEL terminates its own line**: fw 2.2.8.67 acks `U` with a lone
+  BEL; when it merged with the next command's CR ack in one chunk the
+  CR was swallowed as the BEL's terminator and the next `_request`
+  timed out. `_split_first_line` now splits on CR/LF/BEL.
+- **`run_loopback` forces both gateways off** before open: the device
+  gateway state persists across port opens, and ON + physical
+  loopback = ~5000 fps software feedback loop that drowns the echo.
+
+### Added
+
+- Live self-test acceptance (P3.7/P0.4): `passed=True sent=3
+  matched=3 in 1.27s` on fw 2.2.8.67 with the CH1<->CH2 loopback
+  cable.
+- P3.9 capture+transmit acceptance via MCP tools only: periodic TX
+  (0x1C8/CAFEF00D, 100 ms) -> capture 1.5 s -> 5 echoes on CH2 with
+  parsed hex timestamps -> trace saved + read back (5 rows).
+- Docs: `device-session.md` rounds 6-9 section (firmware flash, spec
+  dialect, gateway bounce, response map), `tdd.md` cycles 26-29.
+
 ## Unreleased (post-0.2.0 review batch)
 
 Full code review (code-reviewer agent) over the night-batch modules:

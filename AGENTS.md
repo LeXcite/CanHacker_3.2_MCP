@@ -116,6 +116,20 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
 - **Device is connected: COM8**, `USB\VID_0483&PID_5740` (STM32 CDC VCP,
   "Устройство с последовательным интерфейсом USB"), STM VCP driver installed.
   Stale ghost entries exist for COM3/5/6/7 (previous ports of the same board).
+- **App firmware 2.2.8.67 (user flashed via UBT, 2026-12-16):**
+  V=`VG_23_11_2021` — the old `VB_2020_11_10r` was the **bootloader**
+  version (UBT reports it as such), and its Y-ack/silence dialect
+  masked RX for the whole probe era. The app speaks the full 2021-12
+  spec dialect: config/TX -> `\r` acks, `U` -> BEL (`\x07`), RX
+  streams automatically. **RX wire timestamps are 4-digit HEX**
+  (`t21234DEADBEEF69DA`, 0x69DA=27100 ms — every RX field is HEX per
+  spec). Gateway state persists across port opens: ON + physical
+  loopback = ~5000 fps software bounce; `run_loopback` now forces
+  gateways OFF. BEL terminates its own line in the session (a merged
+  BEL+CR chunk once swallowed the next CR ack). Live self-test
+  passes 3/3; P3.9 capture+transmit acceptance done via MCP tools.
+  Full evidence: `docs/reference/device-session.md` "rounds 6-9"
+  section + `docs/releases/0.2.0/tdd.md` cycles 26-29.
 - Protocol probe evidence (2026-12-16), UPDATED after deeper probing:
   - The protocol IS short ASCII commands terminated by CRLF. Full
     single-char scan of all 95 printables (probe8) hit exactly **5**
@@ -143,8 +157,9 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
     device is now latched in a non-default state persisting across port
     opens/DTR pulses. Power-cycle is the decider experiment.
     `passive listen` after open: device emits nothing on its own.
-  - **Ack policy (probes 19-20, live MCP session):** the firmware
-    answers ONLY `S` (speed) and `C` (close) with `Y`, plus the V-family
+  - **Ack policy (probes 19-20, live MCP session) -- BOOTLOADER-era
+    dialect, superseded by the 2.2.8.67 app firmware above:** the
+    firmware answered ONLY `S` (speed) and `C` (close) with `Y`, plus the V-family
     identity queries and L/P registration text. EVERYTHING ELSE IS
     SILENT even with a 2s window: `O`/`!O` (open), `L` (listen — `L1`
     returns the registration label, collides with the label query!),
@@ -235,9 +250,9 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   - cantools 46 API gotchas: `Database.messages` (no `.db`);
     `Message.is_multiplexed` is True for EVERY message (unreliable) —
     count via `Signal.is_multiplexer` instead; `load_file(strict=)`.
-- **Package status (v0.2.0 + post-review batch, 308 tests + 2 COM8
-  skips, 94% cov, ruff clean, 28 commits `f810e7e..67dc3ba`; live
-  E2E accepted via MCP):**
+- **Package status (fw 2.2.8.67 live batch, 319 tests, 95% cov,
+  ruff clean, 34 commits `f810e7e..8625273`; live self-test 3/3 +
+  P3.9 acceptance via MCP):**
   `canhacker/models.py` (frozen pydantic domain models),
   `protocol.py` (command builders per 2021-12 spec + probe-discovered
   L/P), `parser.py` (ParsedResponse/ResponseKind + RX line parser),
