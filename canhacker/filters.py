@@ -186,12 +186,18 @@ class FilterSet:
 
 
 def device_filter_commands(channel: int,
-                           hw_filters: tuple[HwFilter, ...]
-                           ) -> list[bytes]:
+                           hw_filters: tuple[HwFilter, ...],
+                           clear_slots: int = 0) -> list[bytes]:
     """``F``/``f`` commands programming a channel's hw filters.
 
     Slot layout per spec: channel 1 uses slots 0-13, channel 2 uses
     14-27. Id and mask commands come as pairs per filter.
+
+    ``clear_slots`` is the slot count the channel had BEFORE this
+    programming (the caller's previous hw count): every slot from
+    ``len(hw_filters)`` up to it is disabled with ``FR`` so the device
+    stops passing frames through stale masks (MED-4). A value below
+    ``len(hw_filters)`` disables nothing.
     """
     if channel not in (1, 2):
         raise ValueError(f"channel must be 1 or 2, got {channel}")
@@ -199,6 +205,9 @@ def device_filter_commands(channel: int,
         raise ValueError(
             f"{len(hw_filters)} hw filters exceed {SLOTS_PER_CHANNEL} "
             "slots per channel")
+    if not 0 <= clear_slots <= SLOTS_PER_CHANNEL:
+        raise ValueError(
+            f"clear_slots {clear_slots} out of 0..{SLOTS_PER_CHANNEL}")
     base = 0 if channel == 1 else _CHANNEL2_BASE
     commands: list[bytes] = []
     for offset, hw_filter in enumerate(hw_filters):
@@ -207,4 +216,6 @@ def device_filter_commands(channel: int,
             slot, hw_filter.frame_type, hw_filter.frame_id))
         commands.append(protocol.cmd_filter_mask(
             slot, hw_filter.frame_type, hw_filter.mask))
+    for slot in range(len(hw_filters), clear_slots):
+        commands.append(protocol.cmd_filter_off(base + slot))
     return commands

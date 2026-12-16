@@ -4,7 +4,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import protocol
 from .filters import (
     ChannelFilter,
     FilterSet,
@@ -16,10 +15,6 @@ from .harness import ServerState, guard
 
 if TYPE_CHECKING:
     from mcp.server.mcpserver import MCPServer
-
-
-def _base_slot(channel: int) -> int:
-    return 0 if channel == 1 else 14
 
 
 def register_filters_tools(server: MCPServer,
@@ -69,16 +64,11 @@ def register_filters_tools(server: MCPServer,
         if session is not None:
             if hw is not None:
                 commands += device_filter_commands(
-                    channel, channel_filter.hw)
-                for slot in range(len(channel_filter.hw),
-                                  len(previous.hw)):
-                    commands.append(
-                        protocol.cmd_filter_off(_base_slot(channel)
-                                                + slot))
+                    channel, channel_filter.hw,
+                    clear_slots=len(previous.hw))
             elif clear:
-                commands += [
-                    protocol.cmd_filter_off(_base_slot(channel) + slot)
-                    for slot in range(len(previous.hw))]
+                commands += device_filter_commands(
+                    channel, (), clear_slots=len(previous.hw))
             if commands:
                 session.fire_commands(commands)
         return {"channel": channel,
@@ -119,11 +109,8 @@ def register_filters_tools(server: MCPServer,
             for channel in (1, 2):
                 old = previous.get(channel)
                 new = state.filters.get(channel)
-                commands += device_filter_commands(channel, new.hw)
-                for slot in range(len(new.hw), len(old.hw)):
-                    commands.append(
-                        protocol.cmd_filter_off(_base_slot(channel)
-                                                + slot))
+                commands += device_filter_commands(
+                    channel, new.hw, clear_slots=len(old.hw))
             if commands:
                 state.session.fire_commands(commands)
                 programmed = len(commands)

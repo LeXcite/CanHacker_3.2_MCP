@@ -150,3 +150,31 @@ def test_device_filter_commands_frame_type_digit():
 
 def test_device_filter_commands_empty():
     assert device_filter_commands(1, ()) == []
+
+
+def test_device_filter_commands_clear_slots():
+    # MED-4 shrinking: slots beyond the new hw list must be disabled
+    # with FR, or the device keeps passing frames through stale masks.
+    ch = (HwFilter(0x100, 0x7FF), HwFilter(0x200, 0x7FF))
+    cmds = device_filter_commands(1, ch, clear_slots=5)
+    assert cmds[:4] == [b"F00000000100\r", b"f000000007FF\r",
+                        b"F01000000200\r", b"f010000007FF\r"]
+    assert cmds[4:] == [b"FR02\r", b"FR03\r", b"FR04\r"]
+
+
+def test_device_filter_commands_clear_slots_ch2_offsets():
+    # pure-disable path (filter_configure clear=True): slots start at
+    # the channel base (14 for ch2); clear_slots is a PER-CHANNEL count.
+    cmds = device_filter_commands(2, (), clear_slots=4)
+    assert cmds == [b"FR0E\r", b"FR0F\r", b"FR10\r", b"FR11\r"]
+
+
+def test_device_filter_commands_clear_slots_below_hw_is_noop():
+    ch = (HwFilter(0x100, 0x7FF), HwFilter(0x200, 0x7FF))
+    cmds = device_filter_commands(1, ch, clear_slots=1)
+    assert len(cmds) == 4        # id/mask pairs only, no FR
+
+
+def test_device_filter_commands_clear_slots_out_of_range():
+    with pytest.raises(ValueError):
+        device_filter_commands(1, (), clear_slots=15)   # > 14 slots

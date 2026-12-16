@@ -140,6 +140,47 @@ class TxEngine:
             self._next_id += 1
         return task
 
+    @staticmethod
+    def validate_task_spec(spec: dict) -> dict:
+        """Validate one declarative task spec; return ``add()`` kwargs.
+
+        Mirrors :meth:`add`'s own validation so ``transmit_start`` can
+        be all-or-nothing: every spec is checked BEFORE the first task
+        is registered (LOW-10), and a junk spec late in the list
+        cannot leave earlier tasks partially registered.
+        """
+        if "channel" not in spec:
+            raise ValueError("task spec needs a 'channel' key")
+        if "frame_id" not in spec:
+            raise ValueError("task spec needs a 'frame_id' key")
+        dlc = spec.get("dlc")
+        kwargs = {
+            "channel": int(spec["channel"]),
+            "frame_id": int(spec["frame_id"]),
+            "data_hex": str(spec.get("data_hex", "")),
+            "period_ms": float(spec.get("period_ms", 100.0)),
+            "count": int(spec.get("count", 0)),
+            "extended_id": bool(spec.get("extended", False)),
+            "rtr": bool(spec.get("rtr", False)),
+            "dlc": (int(dlc) if dlc is not None else None),
+        }
+        # validate the frame shape exactly like TxEngine.add does
+        data = (bytes.fromhex(kwargs["data_hex"])
+                if kwargs["data_hex"] else b"")
+        try:
+            CanFrame(channel=kwargs["channel"],
+                     frame_id=kwargs["frame_id"],
+                     data=data, extended_id=kwargs["extended_id"],
+                     rtr=kwargs["rtr"], dlc=kwargs["dlc"])
+        except ValueError as exc:
+            raise ValueError(f"bad frame shape: {exc}") from exc
+        if kwargs["period_ms"] <= 0:
+            raise ValueError(
+                f"period_ms must be > 0, got {kwargs['period_ms']}")
+        if kwargs["count"] < 0:
+            raise ValueError(f"count must be >= 0, got {kwargs['count']}")
+        return kwargs
+
     def remove(self, task_id: int) -> None:
         """Delete a task (its sends stop)."""
         with self._lock:

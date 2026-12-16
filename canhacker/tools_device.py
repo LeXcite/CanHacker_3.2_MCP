@@ -60,45 +60,6 @@ def _channel_report(session: DeviceSession,
     return report
 
 
-def _tx_task_kwargs(spec: dict) -> dict:
-    """Validate one task spec up front; return TxEngine.add kwargs.
-
-    Mirrors the engine's own validation so ``transmit_start`` can be
-    all-or-nothing: every spec is checked BEFORE the first task is
-    registered (LOW-10), and a junk spec late in the list cannot
-    leave earlier tasks partially registered.
-    """
-    if "channel" not in spec:
-        raise ValueError("task spec needs a 'channel' key")
-    if "frame_id" not in spec:
-        raise ValueError("task spec needs a 'frame_id' key")
-    dlc = spec.get("dlc")
-    kwargs = {
-        "channel": int(spec["channel"]),
-        "frame_id": int(spec["frame_id"]),
-        "data_hex": str(spec.get("data_hex", "")),
-        "period_ms": float(spec.get("period_ms", 100.0)),
-        "count": int(spec.get("count", 0)),
-        "extended_id": bool(spec.get("extended", False)),
-        "rtr": bool(spec.get("rtr", False)),
-        "dlc": (int(dlc) if dlc is not None else None),
-    }
-    # validate the frame shape exactly like TxEngine.add does
-    data = bytes.fromhex(kwargs["data_hex"]) if kwargs["data_hex"] else b""
-    try:
-        CanFrame(channel=kwargs["channel"], frame_id=kwargs["frame_id"],
-                 data=data, extended_id=kwargs["extended_id"],
-                 rtr=kwargs["rtr"], dlc=kwargs["dlc"])
-    except ValueError as exc:
-        raise ValueError(f"bad frame shape: {exc}") from exc
-    if kwargs["period_ms"] <= 0:
-        raise ValueError(
-            f"period_ms must be > 0, got {kwargs['period_ms']}")
-    if kwargs["count"] < 0:
-        raise ValueError(f"count must be >= 0, got {kwargs['count']}")
-    return kwargs
-
-
 def register_device_tools(server: MCPServer,
                           state: ServerState) -> None:
 
@@ -365,7 +326,7 @@ def register_device_tools(server: MCPServer,
         a junk spec later in the list leaves no partial set.
         """
         session = state.require_session()
-        prepared = [_tx_task_kwargs(spec) for spec in tasks]
+        prepared = [TxEngine.validate_task_spec(spec) for spec in tasks]
         if state.transmit is not None and replace:
             state.transmit.stop()
             state.transmit = None
