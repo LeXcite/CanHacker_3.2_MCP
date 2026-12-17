@@ -5,9 +5,10 @@
 Build a full-featured **MCP server** (`canhacker`) that replaces the native
 **CarBUSAnalyzer** desktop program. The agent (OpenCode) must be able to drive
 the CAN-Hacker 3.2 device fully autonomously: connect, configure channels,
-capture/analyze/transmit CAN (and LIN, if the option is present), run bombers,
-decode DBC databases, manage traces, update firmware — everything the native
-program does, minus the GUI.
+capture/analyze/transmit CAN, run bombers, decode DBC databases, manage
+traces — everything the native program does, minus the GUI. (Final scope
+2026-12-17: 2x CAN only — LIN/FD/CAN-Coder dropped; firmware flashing stays
+with the native UBT utility.)
 
 ## Hardware: CAN-Hacker 3.2 (CAN-Hacker v3.x family)
 
@@ -238,6 +239,13 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
 - **DECIDED (user, 2026-12-17):** firmware flashing stays with the
   native **UBT utility** — no firmware_flash MCP tool (P6.6 dropped);
   `firmware_list` remains for inventory/diagnostics.
+- **DECIDED (user, 2026-12-17): RE tail CLOSED** — COM sniffing
+  (P0.7/P1.3–P1.6), the CBA frame RE (P1.1, done to the point
+  needed), the UBT RE (P1.2) and the .fw payload RE (P1.7; fw2 magic
+  `PLKZGH` stays unresolved) are dropped: the live text-protocol
+  driver + the 2021-12 spec are the final answer; the binary-dialect
+  question (carbus-lib v22 silence) remains unresolved by decision,
+  the RE record lives in device-session.md.
 - **User trace archive: `D:\Base\Legion\Tuning\Can\` — READ-ONLY reference,
   never modify/move/delete.** Inventory:
   - `Can Streams\` — 7 `.trc` TEXT **v3** recordings: ECUMASTER (Skoda
@@ -265,8 +273,8 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   - cantools 46 API gotchas: `Database.messages` (no `.db`);
     `Message.is_multiplexed` is True for EVERY message (unreliable) —
     count via `Signal.is_multiplexer` instead; `load_file(strict=)`.
-- **Package status (fw 2.2.8.67 live batch + review cycles 30-41,
-  353 tests, 96% cov, ruff clean; live self-test 3/3 + P3.9
+- **Package status (fw 2.2.8.67 live batch + review cycles 30-43,
+  355 tests, 96% cov, ruff clean; live self-test 3/3 + P3.9
   acceptance via MCP):**
   `canhacker/models.py` (frozen pydantic domain models),
   `protocol.py` (command builders per 2021-12 spec + probe-discovered
@@ -279,7 +287,8 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   helpers), `filters.py` (HW id+mask slots 0-13/14-27, ranges with
   exclusion, JSON), `transmit.py` (TxEngine: periodic tasks, loop
   control, fake-clock tick), `bomber.py` (declarative ID sweep,
-  patterns, xor8/sum8 CRC, background runs), `gateway.py` (per-channel
+  patterns, xor8/sum8 CRC, background runs; BomberRun state guarded
+  by an internal lock since cycle 43), `gateway.py` (per-channel
   forwarding rules, gR/gF/gf/gS, JSON), `crc.py` (SAE J1850 CRC-8,
   check 0x4B; Tank500/HavalF7 aliases; byte 44/45 counter pair),
   `firmware.py` ([Firmware] header parse + vendor scan), `selftest.py`

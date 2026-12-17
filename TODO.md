@@ -32,30 +32,35 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
       RX hex timestamps + gateway-off + BEL line-terminator fixes landed
 - [x] P0.5 [U] Tech stack DECIDED: Python (pyserial + mcp + cantools)
 - [x] P0.6 [U] Data folder DECIDED: D:\Code\CanHackerData (traces/, dbc/, protocol-samples/)
-- [ ] P0.7 [D] Set up COM sniffing: proxy or USBPcap ready for live capture
-      (note: COM8 dies mid-burst and recovers — sniffing code must reopen)
+- [x] P0.7 [D] COM sniffing (proxy/USBPcap) -- DROPPED: superseded
+      by the live text-protocol driver + 2021-12 spec (final decision
+      2026-12-17); kept only as the binary-dialect question record
 - [x] P0.8 [M] RE prep: locate protocol routines in CarBUSAnalyzer.exe via Ghidra/REA
       — DONE: full protocol stack found (record builder FUN_00ad44a0, frame
       dispatcher 0xaebb90 shared by 5 device classes, class table via RTTI,
       key exchange). See device-session.md "RE round 2".
 
-## Phase 1 — Protocol Spike (RE + live sniffing in parallel)
+## Phase 1 — Protocol Spike (RE + live sniffing; CLOSED 2026-12-17)
 
-- [ ] P1.1 [M] RE CarBUSAnalyzer.exe: frame framing, opcodes, checksums
-      — partial: binary record wire format `[cmd,seq,a1,len]+payload`
-      decoded; Init cmd sequence (1,5,2,17,7) + key-table checksum decoded;
-      text command table comes from the 2021-12 spec, not from this RE
-      (host binary speaks the binary dialect)
-- [ ] P1.2 [M] RE UBT.exe: firmware/bootloader upload protocol
-      — OPTIONAL now: flashing stays with the native UBT utility
-      (P6.6 dropped); only needed for the RE record itself
-- [ ] P1.3 [D] Live COM sniffing of connect/identify/configure/RX/TX/stats ops
-- [ ] P1.4 [D->M] Record byte samples per operation (tests/samples/ + CanHackerData/protocol-samples/)
-- [ ] P1.5 [M] Document frame codec + opcode map in docs/protocol.md
-- [ ] P1.6 [M] Unit-test codec against recorded samples (RED first)
-- [ ] P1.7 [M] RE .fw [Data] payload format/compression
-      — partial: .fw payload = 4-byte LE uncompressed-size header +
-      custom compression (entropy ~8.0); fw2 magic `PLKZGH` unresolved
+- [x] P1.1 [M] RE CarBUSAnalyzer.exe -- DONE to the point needed:
+      binary record wire format `[cmd,seq,a1,len]+payload`, Init cmd
+      sequence (1,5,2,17,7) + key-table checksum decoded (Ghidra/REA,
+      device-session.md "RE round 2"); the text command table comes
+      from the 2021-12 spec and is the FINAL source (host binary
+      speaks the binary dialect). Closed 2026-12-17.
+- [x] P1.2 [M] RE UBT.exe -- DROPPED: flashing stays with the native
+      UBT utility (P6.6 dropped, decision 2026-12-17)
+- [x] P1.3 [D] Live COM sniffing -- DROPPED (superseded by the live
+      text-protocol driver; samples live in CanHackerData)
+- [x] P1.4 [D->M] Byte samples per operation -- DROPPED with P1.3
+- [x] P1.5 [M] Frame codec + opcode map docs -- DROPPED: the spec
+      summary in device-session.md/_SPEC_SUMMARY covers the text
+      dialect the driver actually speaks
+- [x] P1.6 [M] Codec unit tests vs samples -- DROPPED with P1.5
+- [x] P1.7 [M] RE .fw [Data] payload -- CLOSED: 4-byte LE
+      uncompressed-size header + custom compression (entropy ~8.0)
+      decoded; fw2 magic `PLKZGH` stays UNRESOLVED by decision
+      (2026-12-17) — firmware files are consumed as-is by UBT
 
 ## Phase 2 — Transport + Device Session
 
@@ -277,8 +282,11 @@ Deferred items found by the three reviews + the consolidated plan:
 - [x] LICENSE file [U]: DONE -- MIT, Copyright 2026 LeXcite; the
       user created the GitHub repo with the LICENSE (Initial commit
       `70ff13c`), it lands in the local tree on the publish rebase.
-- [ ] BomberRun internal lock: benign under the GIL today; revisit if
-      bomber_status ever races a stop from two threads.
-- [ ] COM sniffing (P0.7) and the RE remnants (P1.x, P1.7 fw2 magic)
-      remain open — superseded in practice by the live text-protocol
-      driver, kept for the binary-dialect question.
+- [x] BomberRun internal lock: DONE (cycle 43) -- one
+      `threading.Lock` guards done/report/error; status() snapshots
+      under it; worker publish under the lock; join outside.
+- [x] COM sniffing (P0.7) and the RE remnants (P1.x, P1.7 fw2
+      magic): CLOSED (decision 2026-12-17) -- superseded by the
+      live text-protocol driver; the binary-dialect question stays
+      unresolved by decision, the RE record lives in
+      device-session.md.

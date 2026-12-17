@@ -217,3 +217,23 @@ Final live verification: `spikes/selftest_live.py` ->
 Deferred (TODO.md "Review backlog"): LIN channel abstraction (F11),
 LICENSE file (user choice), BomberRun internal lock (benign under
 the GIL), FD open modes (`!O`/`!L`) until an FD-capable device.
+
+All four deferred items resolved post-publish (2026-12-17): LIN
+dropped (no device), LICENSE = the user's GitHub Initial commit
+(MIT), FD open modes dropped (no FD device), BomberRun lock =
+cycle 43 below.
+
+## Cycle 43 — BomberRun internal lock + RE tail close
+
+Post-publish backlog round: the user asked to finish the BomberRun
+lock and close the RE remnants.
+
+| Cycle | Commit | Change | RED evidence | GREEN evidence |
+|-------|--------|--------|--------------|----------------|
+| 43 | `0775e11`, `add053a` | BomberRun internal lock: one `threading.Lock` guards `done`/`report`/`error`; `status()` snapshots under it; worker progress/publish write under it; stop-join stays outside (worker needs the lock to publish); +2 tests (lock spy + status-vs-stop contention invariants) | lock spy: `0 >= 2` acquisitions | 355 passed |
+
+Docs batch (same round): RE tail closed (COM sniffing P0.7/P1.3–
+P1.6, CBA frame RE P1.1, UBT RE P1.2, .fw payload P1.7 dropped —
+text protocol + 2021-12 spec is the final answer; binary dialect
+unresolved by decision); flashing stays with the native UBT utility
+(P6.6 dropped); counts synced 353 -> 355 (README/AGENTS/CHANGELOG).

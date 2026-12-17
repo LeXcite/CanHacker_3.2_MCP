@@ -190,7 +190,7 @@ Design notes:
 ## Development
 
 ```bash
-python -m pytest              # 353 tests (COM8 smoke skips w/o device)
+python -m pytest              # 355 tests (COM8 smoke skips w/o device)
 python -m pytest --cov=canhacker --cov-report=term
 python -m ruff check canhacker tests   # lint (dev extra)
 python spikes/mcp_stdio_smoke.py   # raw stdio JSON-RPC smoke

@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased (post-publish scope close + BomberRun lock)
+
+User decisions 2026-12-17 closed the remaining backlog: flashing
+stays with the native UBT utility (P6.6 dropped), the RE remnants
+are dropped (the live text-protocol driver + the 2021-12 spec are
+the final answer), and the BomberRun internal lock is implemented
+(cycle 43). 355 tests, 96% coverage, ruff clean.
+
+### Added
+
+- BomberRun internal lock: one `threading.Lock` guards
+  `done`/`report`/`error`; `bomber_status` returns a consistent
+  snapshot (free-threading-safe); the sweep worker publishes under
+  the lock, the stop-join stays outside it (no deadlock).
+
+### Decided (docs)
+
+- Firmware flashing stays with the native UBT utility — no
+  firmware_flash tool; `firmware_list` keeps its inventory role.
+- RE tail closed: COM sniffing (P0.7/P1.3–P1.6), the CBA frame RE
+  (P1.1, done to the point needed), the UBT RE (P1.2) and the .fw
+  payload RE (P1.7; fw2 magic `PLKZGH` unresolved) are dropped —
+  the binary-dialect question stays unresolved by decision; the RE
+  record lives in device-session.md.
+
 ## Unreleased (fw 2.2.8.67 live batch)
 
 The user flashed the **app firmware 2.2.8.67** via UBT (V answers
