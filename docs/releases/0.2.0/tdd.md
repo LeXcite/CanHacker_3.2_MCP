@@ -187,3 +187,33 @@ Cost-model note (review backlog): effective TX rate =
 1/(period + `_FIRE_GRACE` 0.15 s) plus lock contention with the
 capture loop -- a 100 ms period stretched to ~330 ms under capture.
 Acceptance passed; the trade-off is recorded, not fixed.
+
+## ECC full-review cycles 30-41 (consolidated plan)
+
+Three review agents (code / concurrency / docs) produced a
+consolidated plan; cycles 30-41 executed it TDD-first. Pre-cycle
+commits: `337e6ca` (selftest_live spike hardening) and `4c4801a`
+(future-repo publish rule). Commit messages are the detailed record.
+
+| Cycle | Commit | Change | RED evidence | GREEN evidence |
+|-------|--------|--------|--------------|----------------|
+| 30 | `9ce353b` | `_drain_lines` primitive: malformed RX tails drop-and-continue (CR HIGH-1); 4 drain loops unified; junk counted in stats errors | tail-rot capture/tx/bomber tests raised `ValueError` mid-run | 322 passed |
+| 31 | `32ee36e` | monotonic RX timestamp reconstruction: device counter = ms mod 60000, one device-wide counter (probes ts_wrap/ts_phase); session-wide wrap tracking (CR MED-1) | wrap-discontinuity tests: 0xFFFF->0x0000 read backwards | 325 passed |
+| 32 | `8dd66ac` | dialect docs synced to fw 2.2.8.67: `_SPEC_SUMMARY` rewritten (CR/BEL acks, L/P, FD heads, ts wrap); ack-policy docstring covers both dialects | docs drift vs live behaviour | (docs) |
+| 33 | `1ba817d` | `device_registration` MCP tool -- probe-discovered L/P values exposed (39 tools; arch F2, PR-6) | L/P unreachable through MCP | 328 passed |
+| 34 | `1270185`, `276b197` | `device_filter_commands(clear_slots=)` absorbs stale-slot FR disabling; `_tx_task_kwargs` -> `TxEngine.validate_task_spec`; ONE bus-load formula `bus_load_percent(frames, bitrate)` (arch F5/F6/F7, PR-11) | duplicated divergent filter/bus-load logic | 332 passed |
+| 35 | `1c7cbb3` | bomber window-aware receive: stale traffic ahead of the echo no longer eats the whole window (PR-5); `window_s==0` keeps the single queue-only poll | `BusyEchoSession` repro: echo lost behind stale frames | 334 passed |
+| 36 | `29bf691` | concurrency lifecycle: `ServerState.lock` serializes check-then-act; TxEngine thread generations (start supersedes the zombie); `device_disconnect` keep-ref; `transmit_stop` reports `stopped`+real `running`; `transmit_start` rebuilds a stopped engine's stale `send_fn` (arch F12) | parallel double-connect leaked a port; zombie thread double-ticked | 337 passed |
+| 37 | `1278c9a` | LOW batch: trace read cache (mtime+size key, bounded FIFO, write invalidates); SerialException->TransportError; `check_paging` guard (negative offset/limit errored instead of slicing from the end); filter precomputed masks; capture poll simplification; asserts->raises; dead code out; `__version__` single source | paging silently sliced from the end; raw serial leaks | 344 passed |
+| 38 | `626ea4d` | selftest state sync: `terminator=False` actively disables the resistors (guarded set left them latched); stale-RX drain bounded by the run budget; tool wrapper syncs `state.gateway` enabled->False after the forced OFF | terminator latch + endless drain + gateway re-enable on next connect | 347 passed |
+| 39 | `8890c28` | docs batch: README drift (tool descriptions, families list, counts), AGENTS families 8->7, TODO review-backlog section, `[tool.ruff]` excludes, CI workflow | docs drift vs code | (docs) |
+| 40 | `290ad3b` | tests dedup + split: `tests/helpers.py` single fixture source (identity table mirrors the LIVE fw VG_23_11_2021); `test_server.py` 1149 -> 395 lines split into 7 per-family files | 1149-line god file, 5 copies of the fixtures | 347 passed |
+| 41 | `aee45fe` | FD seam: `DeviceSession.fd_speed_bps()` accessor; `can_send` + `validate_task_spec` forward `fd`/`brs`; capture report gains `fd_bitrate_bps`; `!O`/`!L` FD open modes stay unwired (TODO) | 6 RED: accessor missing, fd/brs dropped by spec/can_send | 353 passed |
+
+Suite at cycle 41: **353 passed, 96% coverage**, ruff clean.
+Final live verification: `spikes/selftest_live.py` ->
+`connect: VG_23_11_2021`, `selftest: passed=True sent=3 matched=3`.
+
+Deferred (TODO.md "Review backlog"): LIN channel abstraction (F11),
+LICENSE file (user choice), BomberRun internal lock (benign under
+the GIL), FD open modes (`!O`/`!L`) until an FD-capable device.

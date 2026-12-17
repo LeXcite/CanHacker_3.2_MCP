@@ -96,6 +96,58 @@ five TDD cycles (21-25, commits `f8ffaad..67dc3ba`). 308 tests,
 - Tooling: ruff adopted as the linter (dev extras); 142 lint fixes
   across the package (ECC refactor cycle `b7f4fce`).
 
+## Unreleased (consolidated review cycles 30-41)
+
+Three review agents produced a consolidated plan; cycles 30-41
+executed it TDD-first (`9ce353b..aee45fe`). 353 tests, 96%
+coverage, ruff clean; live self-test 3/3 re-verified. Full cycle
+table: `docs/releases/0.2.0/tdd.md`.
+
+### Fixed
+
+- **RX tail rot:** one malformed RX line used to tear a whole
+  capture/tx/bomber run; the unified `_drain_lines` primitive
+  drops-and-continues and counts junk in the channel error stats.
+- **RX timestamp wrap:** the device counter is ms mod 60000 (one
+  device-wide counter); the session reconstructs monotonic
+  millisecond timestamps across wraps.
+- **Concurrency lifecycle:** parallel `device_connect` is serialized
+  by `state.lock`; a superseded TX thread exits via generation
+  counter; `device_disconnect` keeps engine/run refs (status stays
+  readable, a timed-out stop is finishable); `transmit_stop`
+  confirms the join and reports the real post-stop state.
+- **Bomber window:** stale bus traffic ahead of the echo no longer
+  eats the whole detection window.
+- **Selftest state sync:** `terminator=False` actively disables the
+  device resistors; the stale-RX drain is bounded by the run budget;
+  the saved gateway config follows the forced OFF.
+- **Paging guard:** negative offset/limit error instead of silently
+  slicing from the end of the collection.
+- **Transport errors:** raw `serial.SerialException` becomes
+  `TransportError` on open/reopen/write-retry/read.
+
+### Added
+
+- `device_registration` tool -- the probe-discovered L/P license
+  values through MCP (39 tools total).
+- FD seam: `DeviceSession.fd_speed_bps()`; `can_send` and
+  `transmit_start` task specs forward `fd`/`brs`; the capture
+  channel report exposes `fd_bitrate_bps`.
+- Trace read cache (mtime+size key, bounded FIFO, invalidated on
+  write).
+- `tests/helpers.py` -- single fixture source for the test suite
+  (identity table mirrors the live fw); `test_server.py` split into
+  7 per-family files; CI workflow (`.github/workflows/ci.yml`).
+
+### Changed
+
+- One bus-load formula (`bus_load_percent(frames, bitrate)`) shared
+  by the capture report and the tests.
+- Filter stale-slot disabling absorbed into
+  `device_filter_commands(clear_slots=)`.
+- `__version__` single source (`canhacker/__init__.py` via
+  setuptools dynamic).
+
 ## 0.2.0 (2026-12-16, night batch)
 
 Completes the Phase 3/5/6/7 feature surface and the MCP polish layer

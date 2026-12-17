@@ -54,7 +54,7 @@ Every tool returns the envelope `{"ok": true, ...}` or
 | `channel_configure` | Speed / FD speed / terminator — **before** open (latch rule) |
 | `channel_open` | Open a channel (`listen=True` for silent mode) |
 | `channel_close` | Close a channel; config commands work again |
-| `can_send` | Transmit one frame (11/29-bit, data, RTR) |
+| `can_send` | Transmit one frame (11/29-bit, data, RTR, CAN-FD `fd`/`brs`) |
 | `can_receive` | Next received frame, or null when quiet |
 | `capture` | Ring-buffer capture for N seconds; per-channel rate + bus-load estimates, optional aggregate (unique messages + changed-byte mask), filtering and trace save |
 | `bus_stats` | Per-channel RX/TX/error counters for the session |
@@ -64,7 +64,7 @@ Every tool returns the envelope `{"ok": true, ...}` or
 
 | Tool | Purpose |
 |------|---------|
-| `transmit_start` | Periodic TX task (period, count; `count=0` = unlimited) |
+| `transmit_start` | Periodic TX task (period, count; `count=0` = unlimited; `fd`/`brs` for CAN-FD) |
 | `transmit_status` | Running tasks + progress |
 | `transmit_stop` | Stop the TX thread; progress stays readable via `transmit_status` |
 
@@ -190,7 +190,7 @@ Design notes:
 ## Development
 
 ```bash
-python -m pytest              # 347 tests (COM8 smoke skips w/o device)
+python -m pytest              # 353 tests (COM8 smoke skips w/o device)
 python -m pytest --cov=canhacker --cov-report=term
 python -m ruff check canhacker tests   # lint (dev extra)
 python spikes/mcp_stdio_smoke.py   # raw stdio JSON-RPC smoke

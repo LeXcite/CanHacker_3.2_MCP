@@ -255,11 +255,13 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
 
 Deferred items found by the three reviews + the consolidated plan:
 
-- [ ] FD wiring seam (cycle M): `fd_speed_bps()` accessor + fd/brs
-      passthrough in can_send/transmit task specs. `open_fd`/
-      `listen_fd` (FD channel modes) stay unwired until an FD-capable
-      device is verified live — the current identity (H01) reports no
-      FD extension; the builders exist for spec parity.
+- [x] FD wiring seam (cycle M): DONE -- `fd_speed_bps()` accessor;
+      `can_send` + `transmit_start` task specs forward fd/brs;
+      capture report exposes `fd_bitrate_bps`. `open_fd`/
+      `listen_fd` (`!O`/`!L` FD channel modes) stay unwired until an
+      FD-capable device is verified live — the current identity
+      (H01) reports no FD extension; the builders exist for spec
+      parity.
 - [ ] LIN channel abstraction (F11): DeviceSession/tools are indexed
       by channel 1/2 only; a LIN module would need a bus-type
       dimension (P6S.1). Plan-only until a LIN module is installed.

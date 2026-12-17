@@ -256,9 +256,9 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   - cantools 46 API gotchas: `Database.messages` (no `.db`);
     `Message.is_multiplexed` is True for EVERY message (unreliable) —
     count via `Signal.is_multiplexer` instead; `load_file(strict=)`.
-- **Package status (fw 2.2.8.67 live batch, 319 tests, 95% cov,
-  ruff clean, 34 commits `f810e7e..8625273`; live self-test 3/3 +
-  P3.9 acceptance via MCP):**
+- **Package status (fw 2.2.8.67 live batch + review cycles 30-41,
+  353 tests, 96% cov, ruff clean; live self-test 3/3 + P3.9
+  acceptance via MCP):**
   `canhacker/models.py` (frozen pydantic domain models),
   `protocol.py` (command builders per 2021-12 spec + probe-discovered
   L/P), `parser.py` (ParsedResponse/ResponseKind + RX line parser),
@@ -288,7 +288,12 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   `__main__.py` (stdio entry, `python -m canhacker` / console script
   `canhacker`).
   TDD evidence: `docs/releases/0.2.0/tdd.md` (cycles 1-18 + review
-  fix cycles 21-25).
+  fix cycles 21-25 + consolidated cycles 30-41; FD seam:
+  `fd_speed_bps()` accessor, `can_send`/transmit specs forward
+  `fd`/`brs`, capture report exposes `fd_bitrate_bps`; the `!O`/`!L`
+  FD open modes stay unwired until an FD-capable device). Test suite
+  is split per family (`tests/test_server_<family>.py`) with the
+  shared fixtures in `tests/helpers.py` (cycle 40).
   OpenCode registration: repo-root `opencode.json` (local MCP).
   Stdio smoke: `spikes/mcp_stdio_smoke.py` (PASS: initialize ->
   tools -> call). Live E2E (P7.7, via MCP tools only): connect ->
