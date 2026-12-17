@@ -28,24 +28,24 @@ first) -> GREEN -> checkpoint commit. Spikes are labelled as such
 
 | # | Cycle | RED evidence | GREEN evidence | Commit |
 |---|-------|--------------|----------------|--------|
-| 1 | Domain models (`models.py`) | collection error: no `canhacker.models` | 21/21 tests pass | `f810e7e` |
-| 2 | Protocol codec + parser (`protocol.py`, `parser.py`) | 3 failures: test-literal arithmetic (hex zero-padding, channel digit) — fixed literals, then green | 57/57 pass | `36e9fb0` |
-| 3 | Transport + session (`transport.py`, `device.py`) | collection error: no `canhacker.transport` | 83/83 pass incl. live COM8 smoke | `398d857` |
-| 4 | Traces v2/v3 + `.cmt` (`traces.py`) | 1 failure: tuple-vs-list assertion (model stores tuple) — fixed test | 99/99 pass, byte-stable golden round-trips | `c4c21c6` |
-| 5 | DBC spike (P5.1) | n/a — spike: `vw_mqb_2010.dbc` turned out to be GitHub HTML; extractor written | verdict: cantools 46 handles all real DBCs | `622f5c3` |
-| 6 | DBC registry + decode (`dbc.py`) | collection error: no `canhacker.dbc`; then 14 failures: `NamedSignalValue` not `str` | 115/115 pass (dbc.py 97% cov) | `c85d954` |
-| 7 | Trace queries + capture bridge | import error: no `filter_rows`/`frames_to_trace` | 128/128 pass | `f8f7493` |
-| 8 | MCP server (`harness.py`, `tools_*.py`, `server.py`) | collection error: no `canhacker.harness`; then 1 failure: test omitted `dbc_path` argument | 150/150 pass + stdio smoke PASS (18 tools over the wire) | `1d643cd` |
-| 9 | Ack policy (probes 19-20): `_fire` vs `_request` split in `device.py` | live `channel_open` timed out on silent `O10`; probes mapped ack policy (only S/C answer `Y`); 3 new session tests (silent open+send, terminator fire, fire consumes ack) | 153/153 pass (95% cov) + live E2E via MCP tools (connect->configure->open->send->capture->trace->dbc) all ok | `848964e` |
-| 10 | Analyzer core (P3.1/P3.3/P3.6): `analyzer.py` + capture/bus_stats wiring | collection error: no `canhacker.analyzer` (19 RED); then 1 failure: harness name clash `message_dict` (DBC vs aggregated) — renamed to `aggregated_message_dict` | 177/177 pass (93% cov) + live bus_stats/capture(aggregate) through restarted MCP server | `a376f27` |
-| 11 | Channel filters (P3.2): `filters.py` + 4 filter tools + capture filtering | collection error: no `canhacker.filters`; device-slot mapping assertions corrected against the spec (id slots 0-13, mask 14-27) | 200/200 pass | `bcbd0a7` |
-| 12 | Selftest (P3.7) + throughput stress (P3.8): `selftest.py` | collection error: no `canhacker.selftest`; loopback diagnostics shaped after the CH1->CH2 cable test | 209/209 pass (93% cov) | `12a02d3` |
-| 13 | TX engine (P3.4/P3.5): `transmit.py` + session RLock | collection error: no `canhacker.transmit`; then burst-catch-up semantics failure — period must start AFTER the actual send (pure `tick(now)` fake-clock tests) | 227/227 pass | `26cd69a` |
-| 14 | Bomber engine (P6.2): `bomber.py` + `tools_bomber.py` | collection error: no `canhacker.bomber`; then sweep latency — session default 0.15 s ack window too slow for hundreds of frames, added `_SWEEP_SEND_TIMEOUT = 0.02` | 244/244 pass (93% cov) | `7629d7d` |
-| 15 | Gateway (P6.3/P6.4): `gateway.py` + 5 gateway tools | collection error: no `canhacker.gateway`; exact-bytes tests pin `G111`/`gR100`/`gF`/`gf`/`gS` wire forms | 254/254 pass (93% cov) | `b05feb3` |
-| 16 | Firmware listing (P6.5): `firmware.py` + firmware_list tool | collection error: no `canhacker.firmware`; then 1 failure: empty-directory `note` assertion — an existing empty dir is valid without a note | 263/263 pass, 37 tools | `a95e3e9` |
-| 17 | CRC templates (P5.5): `crc.py` + dbc_crc_template tool | 3 failures: check vector assumed 0x9D without final XOR — RevEng catalogue gives poly 0x1D / init 0xFF / **xor-out 0xFF**, check **0x4B**; plus a bad-indices boundary test | 273/273 pass, 38 tools | `6bc4dac` |
-| 18 | Resources + prompts (P7.2/P7.3): `resources.py`, `prompts.py` | 11 failures, all mcp 2.x API mismatches: list/read/get are async; read payload field is `.content` (not `.text`); templates live in `list_resource_templates()`; `{path}` does not match slashes — `{+path}` + `ResourceSecurity(reject_absolute_paths=False)` required for Windows paths; identity key is `firmware_version` | 284/284 pass (93% cov) | `7d222b3` |
+| 1 | Domain models (`models.py`) | collection error: no `canhacker.models` | 21/21 tests pass | `3172330` |
+| 2 | Protocol codec + parser (`protocol.py`, `parser.py`) | 3 failures: test-literal arithmetic (hex zero-padding, channel digit) — fixed literals, then green | 57/57 pass | `4db43bd` |
+| 3 | Transport + session (`transport.py`, `device.py`) | collection error: no `canhacker.transport` | 83/83 pass incl. live COM8 smoke | `9f9618f` |
+| 4 | Traces v2/v3 + `.cmt` (`traces.py`) | 1 failure: tuple-vs-list assertion (model stores tuple) — fixed test | 99/99 pass, byte-stable golden round-trips | `80a5729` |
+| 5 | DBC spike (P5.1) | n/a — spike: `vw_mqb_2010.dbc` turned out to be GitHub HTML; extractor written | verdict: cantools 46 handles all real DBCs | `6a3b0bc` |
+| 6 | DBC registry + decode (`dbc.py`) | collection error: no `canhacker.dbc`; then 14 failures: `NamedSignalValue` not `str` | 115/115 pass (dbc.py 97% cov) | `fd2378c` |
+| 7 | Trace queries + capture bridge | import error: no `filter_rows`/`frames_to_trace` | 128/128 pass | `cdf9e6f` |
+| 8 | MCP server (`harness.py`, `tools_*.py`, `server.py`) | collection error: no `canhacker.harness`; then 1 failure: test omitted `dbc_path` argument | 150/150 pass + stdio smoke PASS (18 tools over the wire) | `0d4ae12` |
+| 9 | Ack policy (probes 19-20): `_fire` vs `_request` split in `device.py` | live `channel_open` timed out on silent `O10`; probes mapped ack policy (only S/C answer `Y`); 3 new session tests (silent open+send, terminator fire, fire consumes ack) | 153/153 pass (95% cov) + live E2E via MCP tools (connect->configure->open->send->capture->trace->dbc) all ok | `b6a6265` |
+| 10 | Analyzer core (P3.1/P3.3/P3.6): `analyzer.py` + capture/bus_stats wiring | collection error: no `canhacker.analyzer` (19 RED); then 1 failure: harness name clash `message_dict` (DBC vs aggregated) — renamed to `aggregated_message_dict` | 177/177 pass (93% cov) + live bus_stats/capture(aggregate) through restarted MCP server | `97ee71b` |
+| 11 | Channel filters (P3.2): `filters.py` + 4 filter tools + capture filtering | collection error: no `canhacker.filters`; device-slot mapping assertions corrected against the spec (id slots 0-13, mask 14-27) | 200/200 pass | `f054992` |
+| 12 | Selftest (P3.7) + throughput stress (P3.8): `selftest.py` | collection error: no `canhacker.selftest`; loopback diagnostics shaped after the CH1->CH2 cable test | 209/209 pass (93% cov) | `88fd31e` |
+| 13 | TX engine (P3.4/P3.5): `transmit.py` + session RLock | collection error: no `canhacker.transmit`; then burst-catch-up semantics failure — period must start AFTER the actual send (pure `tick(now)` fake-clock tests) | 227/227 pass | `03552ce` |
+| 14 | Bomber engine (P6.2): `bomber.py` + `tools_bomber.py` | collection error: no `canhacker.bomber`; then sweep latency — session default 0.15 s ack window too slow for hundreds of frames, added `_SWEEP_SEND_TIMEOUT = 0.02` | 244/244 pass (93% cov) | `66944ad` |
+| 15 | Gateway (P6.3/P6.4): `gateway.py` + 5 gateway tools | collection error: no `canhacker.gateway`; exact-bytes tests pin `G111`/`gR100`/`gF`/`gf`/`gS` wire forms | 254/254 pass (93% cov) | `25b16f7` |
+| 16 | Firmware listing (P6.5): `firmware.py` + firmware_list tool | collection error: no `canhacker.firmware`; then 1 failure: empty-directory `note` assertion — an existing empty dir is valid without a note | 263/263 pass, 37 tools | `49a7a52` |
+| 17 | CRC templates (P5.5): `crc.py` + dbc_crc_template tool | 3 failures: check vector assumed 0x9D without final XOR — RevEng catalogue gives poly 0x1D / init 0xFF / **xor-out 0xFF**, check **0x4B**; plus a bad-indices boundary test | 273/273 pass, 38 tools | `b8370e5` |
+| 18 | Resources + prompts (P7.2/P7.3): `resources.py`, `prompts.py` | 11 failures, all mcp 2.x API mismatches: list/read/get are async; read payload field is `.content` (not `.text`); templates live in `list_resource_templates()`; `{path}` does not match slashes — `{+path}` + `ResourceSecurity(reject_absolute_paths=False)` required for Windows paths; identity key is `firmware_version` | 284/284 pass (93% cov) | `462c54f` |
 
 ## Test specification (human-readable guarantees)
 
@@ -130,7 +130,7 @@ restarted). Gate 80%+ satisfied across all cycles (P7.6).
 
 ## Merge evidence
 
-Cycle commits are linear on `main` (`f810e7e..67dc3ba`, 28 commits
+Cycle commits are linear on `main` (`3172330..f2d8b19`, 28 commits
 including docs); no squash planned. This report preserves the
 RED/GREEN record independently of future history edits.
 
@@ -143,11 +143,11 @@ RLock concurrency, silent failures, COM8 quirks): verdict BLOCK with
 
 | Cycle | Commit | Findings fixed | RED evidence | GREEN evidence |
 |-------|--------|----------------|--------------|----------------|
-| 21 | `f8ffaad` | HIGH-1 bus_stats reset window; HIGH-2 gateway trailing-slot disable; MED-2 BomberRun finished-on-error; MED-5 guarded envelope types; LOW-6 type annotation | 5 failing tests (bus_stats window, gR tail slots, envelope on junk input, finished flag) | `5 passed`, then 288 passed |
-| 22 | `028ad97` | MED-1 TxEngine.stop confirmation + restartable; MED-8 disconnect halts background runs, close() under lock; LOW-10 add() id under lock, all-or-nothing transmit_start | 3 failing tests (stop bool, live-thread ref, partial task set) | 292 passed |
-| 23 | `f0038b6` | MED-3 omitted keys preserve; MED-4 apply_saved_config on connect + load reprograms; MED-6 arithmetic sweep_count; MED-7 batched fire_commands + write-only sweep sends + final opportunistic read | 8 failing tests (preserve, applied_commands, batched write, materialization guards) | 300 passed |
-| 24 | `3a6a22a` | LOW-1 CRC room; LOW-2 GatewayFilter alias; LOW-3 data_size separator; LOW-4 firmware_scan skips; LOW-5 unused param; LOW-7 repeat>=1; LOW-8 aggregator key; LOW-9 deque | 6 failing tests | 306 passed |
-| 25 | `67dc3ba` | LOW-10 BomberRun.stop confirmation + double-thread refusal; stats under session lock | 2 failing tests (stop bool, stuck-run rejection) | 308 passed |
+| 21 | `97e0c63` | HIGH-1 bus_stats reset window; HIGH-2 gateway trailing-slot disable; MED-2 BomberRun finished-on-error; MED-5 guarded envelope types; LOW-6 type annotation | 5 failing tests (bus_stats window, gR tail slots, envelope on junk input, finished flag) | `5 passed`, then 288 passed |
+| 22 | `0d74b93` | MED-1 TxEngine.stop confirmation + restartable; MED-8 disconnect halts background runs, close() under lock; LOW-10 add() id under lock, all-or-nothing transmit_start | 3 failing tests (stop bool, live-thread ref, partial task set) | 292 passed |
+| 23 | `9112d2e` | MED-3 omitted keys preserve; MED-4 apply_saved_config on connect + load reprograms; MED-6 arithmetic sweep_count; MED-7 batched fire_commands + write-only sweep sends + final opportunistic read | 8 failing tests (preserve, applied_commands, batched write, materialization guards) | 300 passed |
+| 24 | `6c877e5` | LOW-1 CRC room; LOW-2 GatewayFilter alias; LOW-3 data_size separator; LOW-4 firmware_scan skips; LOW-5 unused param; LOW-7 repeat>=1; LOW-8 aggregator key; LOW-9 deque | 6 failing tests | 306 passed |
+| 25 | `f2d8b19` | LOW-10 BomberRun.stop confirmation + double-thread refusal; stats under session lock | 2 failing tests (stop bool, stuck-run rejection) | 308 passed |
 
 Suite at cycle 25: **308 passed, 2 skipped (live COM8), 94%
 coverage**, ruff clean. The reviewer's "what is good" list (CRC
@@ -160,16 +160,16 @@ The user flashed the **app firmware 2.2.8.67** via UBT (V answered
 `VG_23_11_2021`; the old `VB_2020_11_10r` was the **bootloader**
 version). The app speaks the full 2021-12 spec dialect: CR acks, BEL
 for U, RX streams automatically. Rounds 6-8 (spikes
-`raw_loopback6/7/8.py`, commit `5dabf05`) mapped the dialect, the
+`raw_loopback6/7/8.py`, commit `814ec83`) mapped the dialect, the
 gateway-bounce flood, and proved the session layer live; rounds 9
 fixed the live path in four TDD cycles:
 
 | Cycle | Commit | Change | RED evidence | GREEN evidence |
 |-------|--------|--------|--------------|----------------|
-| 26 | `8b716b9` | RX timestamp is 4-digit **HEX** (`69DA`=27100 ms): parser `_TS_RE` + `int(ts, 16)`; decimal-expectation tests reconciled (0042→66, 0099→153, 0123→291, 4321→17185); live-firmware test assertions made fw-agnostic (VG_/VB_) | 10 failures: `ValueError: bad timestamp in 't21234DEADBEEF69DA'` + 9 decimal assertions | 311 passed |
-| 27 | `a6e1bf8` | `SerialTransport.read()` flood cap (total drain bounded by `deadline` / `start+timeout`; per-chunk quiet extension clamped); `_next_line` passes the session deadline; `_fire`/`fire_commands`/`_request`/`receive` allow the MED-7 final poll **once per drain loop** (`final_poll` flag) | 5 failures: read() hang under continuous stream (watchdog), `TypeError` on `deadline=`, 3 session drain hangs (endless-flood transport) | 317 passed; flood files 8.5 s (RED: 89.7 s spinners) |
-| 28 | `36983ad` | `run_loopback` forces both gateways **off** before open (round 7: ON + loopback = ~5000 fps software feedback loop; state persists across port opens) | `b"G10\r"` absent from the recorded write batch | 318 passed |
-| 29 | `8625273` | **BEL terminates its own line** (`_split_first_line` splits CR/LF/`0x07`): a chunked `BEL+CR` (U-ack merged with the next CR ack) swallowed the CR, so the next `_request` timed out | `DeviceTimeout: no ok/yes response within 1.0s` on `set_speed` after `fire_commands(G)` + `set_terminator(U)` (chunked-BEL transport reproduces the live merge) | 319 passed + **LIVE self-test `passed=True sent=3 matched=3 in 1.27s`** |
+| 26 | `26da70b` | RX timestamp is 4-digit **HEX** (`69DA`=27100 ms): parser `_TS_RE` + `int(ts, 16)`; decimal-expectation tests reconciled (0042→66, 0099→153, 0123→291, 4321→17185); live-firmware test assertions made fw-agnostic (VG_/VB_) | 10 failures: `ValueError: bad timestamp in 't21234DEADBEEF69DA'` + 9 decimal assertions | 311 passed |
+| 27 | `6f47eb6` | `SerialTransport.read()` flood cap (total drain bounded by `deadline` / `start+timeout`; per-chunk quiet extension clamped); `_next_line` passes the session deadline; `_fire`/`fire_commands`/`_request`/`receive` allow the MED-7 final poll **once per drain loop** (`final_poll` flag) | 5 failures: read() hang under continuous stream (watchdog), `TypeError` on `deadline=`, 3 session drain hangs (endless-flood transport) | 317 passed; flood files 8.5 s (RED: 89.7 s spinners) |
+| 28 | `0caaebb` | `run_loopback` forces both gateways **off** before open (round 7: ON + loopback = ~5000 fps software feedback loop; state persists across port opens) | `b"G10\r"` absent from the recorded write batch | 318 passed |
+| 29 | `6e1b220` | **BEL terminates its own line** (`_split_first_line` splits CR/LF/`0x07`): a chunked `BEL+CR` (U-ack merged with the next CR ack) swallowed the CR, so the next `_request` timed out | `DeviceTimeout: no ok/yes response within 1.0s` on `set_speed` after `fire_commands(G)` + `set_terminator(U)` (chunked-BEL transport reproduces the live merge) | 319 passed + **LIVE self-test `passed=True sent=3 matched=3 in 1.27s`** |
 
 ### P3.9 acceptance (live, via MCP tools only)
 
@@ -192,23 +192,23 @@ Acceptance passed; the trade-off is recorded, not fixed.
 
 Three review agents (code / concurrency / docs) produced a
 consolidated plan; cycles 30-41 executed it TDD-first. Pre-cycle
-commits: `337e6ca` (selftest_live spike hardening) and `4c4801a`
+commits: `60dbdf2` (selftest_live spike hardening) and `c3aa83e`
 (future-repo publish rule). Commit messages are the detailed record.
 
 | Cycle | Commit | Change | RED evidence | GREEN evidence |
 |-------|--------|--------|--------------|----------------|
-| 30 | `9ce353b` | `_drain_lines` primitive: malformed RX tails drop-and-continue (CR HIGH-1); 4 drain loops unified; junk counted in stats errors | tail-rot capture/tx/bomber tests raised `ValueError` mid-run | 322 passed |
-| 31 | `32ee36e` | monotonic RX timestamp reconstruction: device counter = ms mod 60000, one device-wide counter (probes ts_wrap/ts_phase); session-wide wrap tracking (CR MED-1) | wrap-discontinuity tests: 0xFFFF->0x0000 read backwards | 325 passed |
-| 32 | `8dd66ac` | dialect docs synced to fw 2.2.8.67: `_SPEC_SUMMARY` rewritten (CR/BEL acks, L/P, FD heads, ts wrap); ack-policy docstring covers both dialects | docs drift vs live behaviour | (docs) |
-| 33 | `1ba817d` | `device_registration` MCP tool -- probe-discovered L/P values exposed (39 tools; arch F2, PR-6) | L/P unreachable through MCP | 328 passed |
-| 34 | `1270185`, `276b197` | `device_filter_commands(clear_slots=)` absorbs stale-slot FR disabling; `_tx_task_kwargs` -> `TxEngine.validate_task_spec`; ONE bus-load formula `bus_load_percent(frames, bitrate)` (arch F5/F6/F7, PR-11) | duplicated divergent filter/bus-load logic | 332 passed |
-| 35 | `1c7cbb3` | bomber window-aware receive: stale traffic ahead of the echo no longer eats the whole window (PR-5); `window_s==0` keeps the single queue-only poll | `BusyEchoSession` repro: echo lost behind stale frames | 334 passed |
-| 36 | `29bf691` | concurrency lifecycle: `ServerState.lock` serializes check-then-act; TxEngine thread generations (start supersedes the zombie); `device_disconnect` keep-ref; `transmit_stop` reports `stopped`+real `running`; `transmit_start` rebuilds a stopped engine's stale `send_fn` (arch F12) | parallel double-connect leaked a port; zombie thread double-ticked | 337 passed |
-| 37 | `1278c9a` | LOW batch: trace read cache (mtime+size key, bounded FIFO, write invalidates); SerialException->TransportError; `check_paging` guard (negative offset/limit errored instead of slicing from the end); filter precomputed masks; capture poll simplification; asserts->raises; dead code out; `__version__` single source | paging silently sliced from the end; raw serial leaks | 344 passed |
-| 38 | `626ea4d` | selftest state sync: `terminator=False` actively disables the resistors (guarded set left them latched); stale-RX drain bounded by the run budget; tool wrapper syncs `state.gateway` enabled->False after the forced OFF | terminator latch + endless drain + gateway re-enable on next connect | 347 passed |
-| 39 | `8890c28` | docs batch: README drift (tool descriptions, families list, counts), AGENTS families 8->7, TODO review-backlog section, `[tool.ruff]` excludes, CI workflow | docs drift vs code | (docs) |
-| 40 | `290ad3b` | tests dedup + split: `tests/helpers.py` single fixture source (identity table mirrors the LIVE fw VG_23_11_2021); `test_server.py` 1149 -> 395 lines split into 7 per-family files | 1149-line god file, 5 copies of the fixtures | 347 passed |
-| 41 | `aee45fe` | FD seam: `DeviceSession.fd_speed_bps()` accessor; `can_send` + `validate_task_spec` forward `fd`/`brs`; capture report gains `fd_bitrate_bps`; `!O`/`!L` FD open modes stay unwired (TODO) | 6 RED: accessor missing, fd/brs dropped by spec/can_send | 353 passed |
+| 30 | `dd22c7e` | `_drain_lines` primitive: malformed RX tails drop-and-continue (CR HIGH-1); 4 drain loops unified; junk counted in stats errors | tail-rot capture/tx/bomber tests raised `ValueError` mid-run | 322 passed |
+| 31 | `1d2238d` | monotonic RX timestamp reconstruction: device counter = ms mod 60000, one device-wide counter (probes ts_wrap/ts_phase); session-wide wrap tracking (CR MED-1) | wrap-discontinuity tests: 0xFFFF->0x0000 read backwards | 325 passed |
+| 32 | `3f126e4` | dialect docs synced to fw 2.2.8.67: `_SPEC_SUMMARY` rewritten (CR/BEL acks, L/P, FD heads, ts wrap); ack-policy docstring covers both dialects | docs drift vs live behaviour | (docs) |
+| 33 | `dc620fa` | `device_registration` MCP tool -- probe-discovered L/P values exposed (39 tools; arch F2, PR-6) | L/P unreachable through MCP | 328 passed |
+| 34 | `7fe8e51`, `e85eed2` | `device_filter_commands(clear_slots=)` absorbs stale-slot FR disabling; `_tx_task_kwargs` -> `TxEngine.validate_task_spec`; ONE bus-load formula `bus_load_percent(frames, bitrate)` (arch F5/F6/F7, PR-11) | duplicated divergent filter/bus-load logic | 332 passed |
+| 35 | `1b807bd` | bomber window-aware receive: stale traffic ahead of the echo no longer eats the whole window (PR-5); `window_s==0` keeps the single queue-only poll | `BusyEchoSession` repro: echo lost behind stale frames | 334 passed |
+| 36 | `31c0c13` | concurrency lifecycle: `ServerState.lock` serializes check-then-act; TxEngine thread generations (start supersedes the zombie); `device_disconnect` keep-ref; `transmit_stop` reports `stopped`+real `running`; `transmit_start` rebuilds a stopped engine's stale `send_fn` (arch F12) | parallel double-connect leaked a port; zombie thread double-ticked | 337 passed |
+| 37 | `d1e9f0d` | LOW batch: trace read cache (mtime+size key, bounded FIFO, write invalidates); SerialException->TransportError; `check_paging` guard (negative offset/limit errored instead of slicing from the end); filter precomputed masks; capture poll simplification; asserts->raises; dead code out; `__version__` single source | paging silently sliced from the end; raw serial leaks | 344 passed |
+| 38 | `7059d65` | selftest state sync: `terminator=False` actively disables the resistors (guarded set left them latched); stale-RX drain bounded by the run budget; tool wrapper syncs `state.gateway` enabled->False after the forced OFF | terminator latch + endless drain + gateway re-enable on next connect | 347 passed |
+| 39 | `3700e69` | docs batch: README drift (tool descriptions, families list, counts), AGENTS families 8->7, TODO review-backlog section, `[tool.ruff]` excludes, CI workflow | docs drift vs code | (docs) |
+| 40 | `e280753` | tests dedup + split: `tests/helpers.py` single fixture source (identity table mirrors the LIVE fw VG_23_11_2021); `test_server.py` 1149 -> 395 lines split into 7 per-family files | 1149-line god file, 5 copies of the fixtures | 347 passed |
+| 41 | `9383f46` | FD seam: `DeviceSession.fd_speed_bps()` accessor; `can_send` + `validate_task_spec` forward `fd`/`brs`; capture report gains `fd_bitrate_bps`; `!O`/`!L` FD open modes stay unwired (TODO) | 6 RED: accessor missing, fd/brs dropped by spec/can_send | 353 passed |
 
 Suite at cycle 41: **353 passed, 96% coverage**, ruff clean.
 Final live verification: `spikes/selftest_live.py` ->

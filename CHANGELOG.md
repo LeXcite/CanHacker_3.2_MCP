@@ -6,7 +6,7 @@ The user flashed the **app firmware 2.2.8.67** via UBT (V answers
 `VG_23_11_2021`; the old `VB_2020_11_10r` was the **bootloader**).
 The app speaks the full 2021-12 spec dialect: CR acks, BEL for U, RX
 streams automatically. Four TDD cycles (26-29, commits
-`8b716b9..8625273`) fixed the live path; 319 tests, 95% coverage,
+`26da70b..6e1b220`) fixed the live path; 319 tests, 95% coverage,
 ruff clean. Live self-test passes 3/3; P3.9 capture+transmit
 acceptance done via MCP tools only.
 
@@ -48,7 +48,7 @@ acceptance done via MCP tools only.
 
 Full code review (code-reviewer agent) over the night-batch modules:
 2 CRITICAL-free, 2 HIGH, 8 MEDIUM, 10 LOW findings — all fixed in
-five TDD cycles (21-25, commits `f8ffaad..67dc3ba`). 308 tests,
+five TDD cycles (21-25, commits `97e0c63..f2d8b19`). 308 tests,
 94% coverage, ruff clean.
 
 ### Fixed
@@ -94,12 +94,12 @@ five TDD cycles (21-25, commits `f8ffaad..67dc3ba`). 308 tests,
 - `firmware_list` envelope gains `skipped` (path + error per corrupt
   package).
 - Tooling: ruff adopted as the linter (dev extras); 142 lint fixes
-  across the package (ECC refactor cycle `b7f4fce`).
+  across the package (ECC refactor cycle `dc8a5a1`).
 
 ## Unreleased (consolidated review cycles 30-41)
 
 Three review agents produced a consolidated plan; cycles 30-41
-executed it TDD-first (`9ce353b..aee45fe`). 353 tests, 96%
+executed it TDD-first (`dd22c7e..9383f46`). 353 tests, 96%
 coverage, ruff clean; live self-test 3/3 re-verified. Full cycle
 table: `docs/releases/0.2.0/tdd.md`.
 
