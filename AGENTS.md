@@ -281,9 +281,10 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   serializers), `resources.py` (6 MCP resources; mcp 2.x quirk:
   templates need `{+path}` + ResourceSecurity(reject_absolute_paths=
   False); template list via list_resource_templates; payload field
-  `.content`), `prompts.py` (5 guided prompts), 8 `tools_*.py`
-  families = **39 MCP tools** (device 12, transmit 3, bomber 4,
-  filters 4, gateway 5, firmware 1, traces 3, dbc 7), `server.py` +
+  `.content`), `prompts.py` (5 guided prompts), 7 `tools_*.py`
+  families = **39 MCP tools** (device+transmit 15 in tools_device.py,
+  bomber 4, filters 4, gateway 5, firmware 1, traces 3, dbc 7),
+  `server.py` +
   `__main__.py` (stdio entry, `python -m canhacker` / console script
   `canhacker`).
   TDD evidence: `docs/releases/0.2.0/tdd.md` (cycles 1-18 + review

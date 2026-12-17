@@ -73,7 +73,7 @@ Every tool returns the envelope `{"ok": true, ...}` or
 | Tool | Purpose |
 |------|---------|
 | `bomber_sweep` | Synchronous ID sweep: patterns, step, direction, optional CRC byte (xor8/sum8); FOUND = same-id RX within the window |
-| `bomber_start` | Background sweep, returns a run id |
+| `bomber_start` | Background sweep (one run at a time; watch it via `bomber_status`) |
 | `bomber_status` | Progress / results of a background run |
 | `bomber_stop` | Cancel a running sweep |
 
@@ -82,7 +82,7 @@ Every tool returns the envelope `{"ok": true, ...}` or
 | Tool | Purpose |
 |------|---------|
 | `filter_configure` | Per-channel HW filters (id+mask, device slots 0-13) and ranges with exclusion |
-| `filters_status` | Current filter set (host model + device slots) |
+| `filters_status` | Current per-channel filter combination (host model) |
 | `filter_save` | Persist the filter set to JSON |
 | `filter_load` | Load a filter set from JSON |
 
@@ -160,8 +160,8 @@ canhacker/
   harness.py     server state, error envelope, serializers
   resources.py   MCP resources (device/protocol/trace/dbc/filters/gateway)
   prompts.py     MCP prompts (capture/dbc/trace/bomber/firmware)
-  tools_*.py     MCP tool families (device / filters / transmit /
-                 bomber / gateway / firmware / traces / dbc)
+  tools_*.py     MCP tool families (7 files: device+transmit /
+                 filters / bomber / gateway / firmware / traces / dbc)
   server.py      build_server + stdio entry point
 ```
 
@@ -190,13 +190,13 @@ Design notes:
 ## Development
 
 ```bash
-python -m pytest              # 308 tests, 2 skipped (live COM8)
+python -m pytest              # 347 tests (COM8 smoke skips w/o device)
 python -m pytest --cov=canhacker --cov-report=term
 python -m ruff check canhacker tests   # lint (dev extra)
 python spikes/mcp_stdio_smoke.py   # raw stdio JSON-RPC smoke
 ```
 
-Coverage gate: 80%+ (currently 93%).
+Coverage gate: 80%+ (currently 96%).
 
 Docs: `docs/reference/device-session.md` (live probe evidence),
 `docs/reference/text-protocol-ru.txt` (protocol spec),

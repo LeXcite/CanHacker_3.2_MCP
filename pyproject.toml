@@ -29,3 +29,8 @@ version = {attr = "canhacker.__version__"}
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+# vendor = extracted CarBUSAnalyzer/carbus-lib sources (reference,
+# not ours to lint); spikes = throwaway probe scripts.
+exclude = ["vendor", "spikes"]
