@@ -33,7 +33,7 @@ from enum import Enum
 
 from . import protocol
 from .analyzer import BusStats
-from .models import SPEED_BPS, CanFrame, DeviceIdentity
+from .models import FD_SPEED_BPS, SPEED_BPS, CanFrame, DeviceIdentity
 from .parser import ParsedResponse, ResponseKind, parse_response
 from .transport import Transport, TransportError
 
@@ -149,11 +149,22 @@ class DeviceSession:
         """Classic-CAN bitrate configured for a channel, or None.
 
         Records what :meth:`set_speed` asked for (the device acks S);
-        the FD data-phase bitrate is tracked separately and not
-        reported here.
+        the FD data-phase bitrate is tracked separately and reported
+        by :meth:`fd_speed_bps` (cycle M).
         """
         index = self._speeds.get(channel)
         return SPEED_BPS.get(index) if index is not None else None
+
+    def fd_speed_bps(self, channel: int) -> int | None:
+        """CAN-FD data-phase bitrate configured for a channel, or None.
+
+        Records what :meth:`set_fd_speed` asked for (the device acks
+        ``!S``); the classic bitrate is tracked separately. The H01
+        identity of the current device reports no FD extension -- the
+        seam is wired for spec parity (cycle M).
+        """
+        index = self._fd_speeds.get(channel)
+        return FD_SPEED_BPS.get(index) if index is not None else None
 
     # --------------------------------------------------------- connect
 
@@ -266,6 +277,13 @@ class DeviceSession:
         Fire-and-forget: O is silent on this firmware (probes 19-20),
         so the channel state is set optimistically after the grace
         window.
+
+        TODO (cycle M seam): FD channel modes -- ``!O<ch><l><b>``
+        (:func:`protocol.cmd_open_fd`) and ``!L<ch><b>``
+        (:func:`protocol.cmd_listen_fd`) -- stay unwired until an
+        FD-capable device is verified live; the current H01 identity
+        reports no FD extension. An ``fd: bool`` parameter here would
+        select the ``!``-prefixed builders.
         """
         self._require_identified()
         self._check_channel(channel)

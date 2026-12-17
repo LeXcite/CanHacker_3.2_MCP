@@ -595,3 +595,15 @@ def test_reconnect_resets_wrap_reference():
     assert first is not None and first.timestamp_ms == 0xDEE8
     assert second is not None and second.timestamp_ms == 0x0810 + 60000
     s.close()
+
+
+def test_fd_speed_bps_accessor():
+    """Cycle M: the FD data-phase bitrate mirrors speed_bps for the
+    classic side -- FD_SPEED_BPS was a dict nobody read."""
+    s = connected_session()
+    assert s.fd_speed_bps(1) is None
+    s.set_fd_speed(1, 2)
+    assert s.fd_speed_bps(1) == 2_000_000
+    assert s.fd_speed_bps(2) is None      # per channel
+    s.close()
+    assert s.fd_speed_bps(1) is None      # cleared with the session

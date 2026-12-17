@@ -51,6 +51,9 @@ def _channel_report(session: DeviceSession,
             "frames": len(channel_frames),
             "rate_fps": fps,
             "bitrate_bps": bitrate,
+            # FD data-phase bitrate (cycle M seam); null on channels
+            # without channel_configure fd_speed_index
+            "fd_bitrate_bps": session.fd_speed_bps(channel),
             "load_percent": load,
         }
     return report
@@ -202,6 +205,8 @@ def register_device_tools(server: MCPServer,
         data_hex: str = "",
         extended: bool = False,
         rtr: bool = False,
+        fd: bool = False,
+        brs: bool = False,
         dlc: int | None = None,
         timeout: float = 1.0,
     ) -> dict:
@@ -209,6 +214,9 @@ def register_device_tools(server: MCPServer,
 
         ``data_hex``: space-free hex string. RTR frames need ``dlc``
         and carry no data. ``extended`` selects the 29-bit ID space.
+        ``fd``/``brs`` mark a CAN-FD frame (payload length must be a
+        legal FD length; ``brs`` requires ``fd``). The FD data-phase
+        bitrate comes from channel_configure ``fd_speed_index``.
         """
         session = state.require_session()
         frame = CanFrame(
@@ -217,6 +225,8 @@ def register_device_tools(server: MCPServer,
             data=bytes.fromhex(data_hex),
             extended_id=extended,
             rtr=rtr,
+            fd=fd,
+            brs=brs,
             dlc=dlc,
         )
         session.send(frame, timeout=timeout)
@@ -333,14 +343,17 @@ def register_device_tools(server: MCPServer,
 
         Each task: ``{"channel": 1|2, "frame_id": int, "data_hex": "",
         "period_ms": 100, "count": 0, "extended": false, "rtr": false,
-        "dlc": null}`` -- ``count=0`` repeats until stopped. The first
-        send of every task is immediate; later sends follow the
-        period. ``replace=True`` (default) stops the previous engine
-        and builds a fresh task set; ``replace=False`` adds to a
-        RUNNING set (a stopped engine -- e.g. after disconnect -- is
-        rebuilt against the current session). All specs are validated
-        before the first task registers -- a junk spec later in the
-        list leaves no partial set.
+        "fd": false, "brs": false, "dlc": null}`` -- ``count=0``
+        repeats until stopped. ``fd``/``brs`` mark a CAN-FD task
+        (cycle M); the FD data-phase bitrate comes from
+        channel_configure. The first send of every task is immediate;
+        later sends follow the period. ``replace=True`` (default)
+        stops the previous engine and builds a fresh task set;
+        ``replace=False`` adds to a RUNNING set (a stopped engine --
+        e.g. after disconnect -- is rebuilt against the current
+        session). All specs are validated before the first task
+        registers -- a junk spec later in the list leaves no partial
+        set.
         """
         session = state.require_session()
         prepared = [TxEngine.validate_task_spec(spec) for spec in tasks]

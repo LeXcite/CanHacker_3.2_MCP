@@ -187,3 +187,19 @@ def test_fire_commands_batches_into_one_write():
     burst = transport.writes[0]
     assert b"G11\r" in burst
     assert b"gS1020\r" in burst
+
+
+def test_transmit_task_fd_brs_passthrough():
+    """Cycle M: a task spec with fd/brs reaches the engine and the
+    status snapshot -- the spec keys used to be dropped."""
+    state = mock_state()
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "channel_open", channel=1)
+    started = call(server, "transmit_start", tasks=[
+        {"channel": 1, "frame_id": 0x123, "data_hex": "00" * 12,
+         "period_ms": 1000, "fd": True, "brs": True}])
+    assert started["ok"] is True
+    task = started["tasks"][0]
+    assert task["fd"] is True
+    assert task["brs"] is True

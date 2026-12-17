@@ -19,6 +19,7 @@ from canhacker.transport import MockTransport
 from tests.helpers import (
     call,
     com8_available,
+    identity_handler,
     mock_state,
     rx_lines,
 )
@@ -181,6 +182,35 @@ def test_send_bad_data_hex_fails(connected):
     assert envelope["ok"] is False
 
 
+def test_can_send_fd_brs_frame():
+    """Cycle M: can_send forwards fd/brs; the wire head becomes
+    b/B (FD+BRS) with the FD length code (12 bytes -> '9')."""
+    transport = MockTransport(handler=identity_handler())
+    state = ServerState(
+        session_factory=lambda port: DeviceSession(transport))
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "channel_open", channel=1)
+    envelope = call(server, "can_send", channel=1, frame_id=0x123,
+                    data_hex="00" * 12, fd=True, brs=True)
+    assert envelope["ok"] is True
+    assert envelope["sent"]["fd"] is True
+    assert envelope["sent"]["brs"] is True
+    burst = b"".join(transport.writes)
+    assert b"b11239" + b"00" * 12 + b"\r" in burst
+
+
+def test_can_send_brs_without_fd_fails(connected):
+    """The CanFrame validator rejects brs-without-fd; the envelope
+    must surface it (cycle M)."""
+    server, _ = connected
+    call(server, "channel_open", channel=1)
+    envelope = call(server, "can_send", channel=1, frame_id=0x123,
+                    brs=True)
+    assert envelope["ok"] is False
+    assert "brs" in envelope["error"]
+
+
 def test_capture_collects_frames():
     extra = {b"C1\r": b"t11231000042\rt14561000043\r\r"}
     state = mock_state(extra)
@@ -270,6 +300,23 @@ def test_capture_reports_rate_and_bus_load():
     assert channel1["bitrate_bps"] == 500_000
     # 3 frames * (47 + 8) bits over a 1 s window at 500 kbit/s
     assert channel1["load_percent"] == pytest.approx(3 * 55 / 5000)
+
+
+def test_capture_reports_fd_bitrate():
+    """Cycle M: an FD-configured channel reports its data-phase
+    bitrate alongside the classic one (null until configured)."""
+    state = mock_state()
+    server = build_server(state)
+    call(server, "device_connect", port="COM8")
+    call(server, "channel_configure", channel=1, fd_speed_index=3)
+    call(server, "channel_open", channel=1)
+    call(server, "channel_close", channel=1)
+
+    envelope = call(server, "capture", duration=0.1)
+    assert envelope["ok"] is True
+    channel1 = envelope["channels"]["1"]
+    assert channel1["fd_bitrate_bps"] == 4_000_000
+    assert channel1["bitrate_bps"] is None   # classic not configured
 
 
 def test_bus_stats_counts_sends_and_resets():

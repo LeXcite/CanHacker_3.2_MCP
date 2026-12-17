@@ -166,6 +166,8 @@ class TxEngine:
             "count": int(spec.get("count", 0)),
             "extended_id": bool(spec.get("extended", False)),
             "rtr": bool(spec.get("rtr", False)),
+            "fd": bool(spec.get("fd", False)),
+            "brs": bool(spec.get("brs", False)),
             "dlc": (int(dlc) if dlc is not None else None),
         }
         # validate the frame shape exactly like TxEngine.add does
@@ -175,7 +177,8 @@ class TxEngine:
             CanFrame(channel=kwargs["channel"],
                      frame_id=kwargs["frame_id"],
                      data=data, extended_id=kwargs["extended_id"],
-                     rtr=kwargs["rtr"], dlc=kwargs["dlc"])
+                     rtr=kwargs["rtr"], fd=kwargs["fd"],
+                     brs=kwargs["brs"], dlc=kwargs["dlc"])
         except ValueError as exc:
             raise ValueError(f"bad frame shape: {exc}") from exc
         if kwargs["period_ms"] <= 0:

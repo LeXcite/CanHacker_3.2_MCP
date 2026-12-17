@@ -122,6 +122,16 @@ def test_rtr_task_carries_dlc():
     assert sent[0][1].dlc == 8
 
 
+def test_validate_task_spec_carries_fd_brs():
+    """Cycle M: the declarative spec must forward fd/brs like add()
+    does -- transmit_start used to drop both keys silently."""
+    kwargs = TxEngine.validate_task_spec(
+        {"channel": 1, "frame_id": 0x123, "data_hex": "00" * 12,
+         "fd": True, "brs": True})
+    assert kwargs["fd"] is True
+    assert kwargs["brs"] is True
+
+
 # ------------------------------------------------------------ thread mode
 
 
