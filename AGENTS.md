@@ -322,6 +322,16 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   Ops note: to reload server code in a live OpenCode session, kill the
   `python -m canhacker` processes; OpenCode respawns on the next tool
   call (COM8 is freed with the process).
+  MCP lifecycle (verified 2026-12-17): OpenCode spawns the local
+  server when the project directory opens (parent = the opencode
+  service; two python processes per server = Windows shim + child,
+  ONE instance) and closes it with the last directory / `/mcps`
+  disconnect. An idle server costs ~0 CPU (0.0000 s over 5 s, ~86 MB
+  RAM) and holds NO port: COM8 opens only on `device_connect` and is
+  freed by `device_disconnect` (or process death) -- while connected
+  an external COM8 open fails, after disconnect it succeeds. Nothing
+  auto-connects at startup; TxEngine/BomberRun threads exist only
+  after their start tools and stop on disconnect (MED-8 order).
   Test runner: `python -m pytest` from repo root (conftest.py sets
   sys.path).
 - **DECIDED (user, "делай как будет лучше"):** bomber scripting = agent
