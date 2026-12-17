@@ -2,7 +2,8 @@
 
 Derived from `docs/mcp.plan.md`. Locked decisions: **Python stack**
 (pyserial + mcp SDK + cantools); device = **2x CAN only** (no LIN module,
-no CAN-Coder — LIN is stretch scope); device connected on **COM8**; data
+no CAN-Coder, no FD-capable device — all dropped, final decision
+2026-12-17); device connected on **COM8**; data
 folder = **`D:\Code\CanHackerData\`** (traces/, dbc/, protocol-samples/);
 bomber scripting = **declarative-first** (agent discretion, JS engine is
 a Phase 6.5 escape hatch).
@@ -207,11 +208,14 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
 - [ ] P6.6 [D] firmware_flash via UBT protocol (bootloader + XP1 force-boot)
 - [ ] P6.7 [D] option_activate: key entry + re-read options
 
-## Phase 6S — Stretch (LIN; device has no LIN module)
+## Phase 6S — Stretch (LIN; DROPPED)
 
-- [ ] P6S.1 [M] LIN bitrate config + lin_send + LIN RX in capture (protocol-agnostic paths)
-- [ ] P6S.2 [M] LIN bomber via shared engine
-- [ ] P6S.3 [D] Enable only if a LIN module is ever installed + activated
+Final decision (user, 2026-12-17): no suitable LIN device is coming,
+so the whole phase is dropped; the 2-channel CAN model stays as-is.
+
+- [x] P6S.1 [M] LIN bitrate config + lin_send + LIN RX in capture — DROPPED
+- [x] P6S.2 [M] LIN bomber via shared engine — DROPPED
+- [x] P6S.3 [D] Enable only if a LIN module is ever installed + activated — DROPPED (never)
 
 ## Phase 7 — MCP Polish & Packaging
 
@@ -258,13 +262,13 @@ Deferred items found by the three reviews + the consolidated plan:
 - [x] FD wiring seam (cycle M): DONE -- `fd_speed_bps()` accessor;
       `can_send` + `transmit_start` task specs forward fd/brs;
       capture report exposes `fd_bitrate_bps`. `open_fd`/
-      `listen_fd` (`!O`/`!L` FD channel modes) stay unwired until an
-      FD-capable device is verified live — the current identity
-      (H01) reports no FD extension; the builders exist for spec
-      parity.
-- [ ] LIN channel abstraction (F11): DeviceSession/tools are indexed
-      by channel 1/2 only; a LIN module would need a bus-type
-      dimension (P6S.1). Plan-only until a LIN module is installed.
+      `listen_fd` (`!O`/`!L` FD channel modes) stay unwired **for
+      good** — no FD-capable device is in the fleet (final decision
+      2026-12-17; the H01 identity reports no FD extension); the
+      builders exist for spec parity.
+- [x] LIN channel abstraction (F11): DROPPED — no suitable device
+      (final decision 2026-12-17); DeviceSession/tools stay indexed
+      by CAN channel 1/2.
 - [x] LICENSE file [U]: DONE -- MIT, Copyright 2026 LeXcite; the
       user created the GitHub repo with the LICENSE (Initial commit
       `70ff13c`), it lands in the local tree on the publish rebase.

@@ -213,8 +213,11 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
 - **DECIDED (user):** MCP stack = **Python** (pyserial + mcp SDK + cantools +
   pydantic + pytest). TypeScript/Node rejected (serialport prebuild risk on
   Node 26; no cantools equivalent).
-- **DECIDED (user):** device has **2x CAN only** — no LIN module, no
-  CAN-Coder. LIN is stretch scope (phase 6S); CAN-Coder dropped.
+- **DECIDED (user, final 2026-12-17):** device has **2x CAN only** —
+  no LIN module, no CAN-Coder, and no FD-capable device either:
+  LIN (phase 6S) and the FD open modes (`!O`/`!L`) are dropped for
+  good; the FD seam (fd_speed_bps, fd/brs frames) stays for spec
+  parity. CAN-Coder dropped.
 - **DECIDED (user):** working data in a folder separate from the repo:
   **`D:\Code\CanHackerData\`** (traces/, dbc/, protocol-samples/).
 - **DECIDED (user, 2026-12-17):** GitHub repository =
@@ -294,7 +297,8 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   fix cycles 21-25 + consolidated cycles 30-41; FD seam:
   `fd_speed_bps()` accessor, `can_send`/transmit specs forward
   `fd`/`brs`, capture report exposes `fd_bitrate_bps`; the `!O`/`!L`
-  FD open modes stay unwired until an FD-capable device). Test suite
+  FD open modes stay unwired for good — no FD-capable device is in
+  the fleet (final decision 2026-12-17). Test suite
   is split per family (`tests/test_server_<family>.py`) with the
   shared fixtures in `tests/helpers.py` (cycle 40).
   OpenCode registration: repo-root `opencode.json` (local MCP).

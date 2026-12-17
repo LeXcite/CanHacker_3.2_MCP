@@ -278,12 +278,13 @@ class DeviceSession:
         so the channel state is set optimistically after the grace
         window.
 
-        TODO (cycle M seam): FD channel modes -- ``!O<ch><l><b>``
-        (:func:`protocol.cmd_open_fd`) and ``!L<ch><b>``
-        (:func:`protocol.cmd_listen_fd`) -- stay unwired until an
-        FD-capable device is verified live; the current H01 identity
-        reports no FD extension. An ``fd: bool`` parameter here would
-        select the ``!``-prefixed builders.
+        FD seam (cycle M): the FD channel modes --
+        ``!O<ch><l><b>`` (:func:`protocol.cmd_open_fd`) and
+        ``!L<ch><b>`` (:func:`protocol.cmd_listen_fd`) -- stay
+        unwired for good: no FD-capable device is in the fleet
+        (user decision 2026-12-17; the H01 identity reports no FD
+        extension). The builders stay for spec parity; an
+        ``fd: bool`` parameter here would select them.
         """
         self._require_identified()
         self._check_channel(channel)
