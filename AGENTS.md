@@ -313,7 +313,9 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   the fleet (final decision 2026-12-17). Test suite
   is split per family (`tests/test_server_<family>.py`) with the
   shared fixtures in `tests/helpers.py` (cycle 40).
-  OpenCode registration: repo-root `opencode.json` (local MCP).
+  OpenCode registration: repo-root `opencode.json` (local MCP,
+  V2 form `mcp.servers.canhacker`, migrated 2026-12-17; config
+  changes apply live -- OpenCode restarted the server on save).
   Stdio smoke: `spikes/mcp_stdio_smoke.py` (PASS: initialize ->
   tools -> call). Live E2E (P7.7, via MCP tools only): connect ->
   configure -> open -> send -> capture+save trace -> read back ->

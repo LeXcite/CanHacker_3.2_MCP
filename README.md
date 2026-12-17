@@ -23,16 +23,19 @@ canhacker
 
 ## OpenCode registration
 
-Project config (`opencode.json` in the repo root):
+Project config (`opencode.json` in the repo root), OpenCode V2 form
+(`mcp.servers`; the server connects automatically, `disabled: true`
+would keep it configured but unconnected):
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "canhacker": {
-      "type": "local",
-      "command": ["python", "-m", "canhacker"],
-      "enabled": true
+    "servers": {
+      "canhacker": {
+        "type": "local",
+        "command": ["python", "-m", "canhacker"]
+      }
     }
   }
 }
