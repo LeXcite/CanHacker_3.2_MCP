@@ -47,6 +47,8 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
       text command table comes from the 2021-12 spec, not from this RE
       (host binary speaks the binary dialect)
 - [ ] P1.2 [M] RE UBT.exe: firmware/bootloader upload protocol
+      — OPTIONAL now: flashing stays with the native UBT utility
+      (P6.6 dropped); only needed for the RE record itself
 - [ ] P1.3 [D] Live COM sniffing of connect/identify/configure/RX/TX/stats ops
 - [ ] P1.4 [D->M] Record byte samples per operation (tests/samples/ + CanHackerData/protocol-samples/)
 - [ ] P1.5 [M] Document frame codec + opcode map in docs/protocol.md
@@ -204,8 +206,11 @@ Tags: **[D]** = device-dependent, **[M]** = device-independent
 - [x] P6.5 [M] firmware_list: scan .fw/.fw2 tree, parse [Firmware] header
       — DONE: canhacker/firmware.py (FirmwareInfo, header parser,
       vendor-tree scan sorted by device/version) + firmware_list tool
-      (13 packages found in the vendor tree); flashing = P6.6
-- [ ] P6.6 [D] firmware_flash via UBT protocol (bootloader + XP1 force-boot)
+      (13 packages found in the vendor tree); flashing was P6.6
+- [x] P6.6 [D] firmware_flash via UBT protocol -- DROPPED: flashing
+      stays with the native UBT utility (user decision 2026-12-17);
+      firmware_list remains for inventory/diagnostics; the XP1
+      force-boot procedure is documented in AGENTS.md
 - [ ] P6.7 [D] option_activate: key entry + re-read options
 
 ## Phase 6S — Stretch (LIN; DROPPED)

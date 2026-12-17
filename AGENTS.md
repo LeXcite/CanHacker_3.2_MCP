@@ -235,6 +235,9 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   COM8 are read-only and must tolerate port resets. The user recently ran
   a firmware update themselves via UBT (2026-12-16) — after it the device
   answers `V` with `VB_2020_11_10r` and all commands work.
+- **DECIDED (user, 2026-12-17):** firmware flashing stays with the
+  native **UBT utility** — no firmware_flash MCP tool (P6.6 dropped);
+  `firmware_list` remains for inventory/diagnostics.
 - **User trace archive: `D:\Base\Legion\Tuning\Can\` — READ-ONLY reference,
   never modify/move/delete.** Inventory:
   - `Can Streams\` — 7 `.trc` TEXT **v3** recordings: ECUMASTER (Skoda
