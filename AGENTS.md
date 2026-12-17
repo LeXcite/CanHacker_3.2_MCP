@@ -217,9 +217,12 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   CAN-Coder. LIN is stretch scope (phase 6S); CAN-Coder dropped.
 - **DECIDED (user):** working data in a folder separate from the repo:
   **`D:\Code\CanHackerData\`** (traces/, dbc/, protocol-samples/).
-- **DECIDED (user, 2026-12-17):** future GitHub repository =
-  **https://github.com/LeXcite/CanHacker_3.2_MCP** (local repo has NO
-  remote configured yet). **Publish rule: push/publish there ONLY on
+- **DECIDED (user, 2026-12-17):** GitHub repository =
+  **https://github.com/LeXcite/CanHacker_3.2_MCP** — PUBLISHED
+  2026-12-17 (remote `origin` configured, branch renamed
+  master->main, full history pushed `70ff13c..f2de11c` on top of
+  the user's Initial commit with the MIT LICENSE).
+  **Publish rule: push/publish there ONLY on
   the user's direct instruction — never publish/push on our own
   initiative.** Creating the remote and the first push are also
   user-triggered unless stated otherwise.
