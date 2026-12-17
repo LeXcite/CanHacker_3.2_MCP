@@ -16,39 +16,7 @@ from canhacker.device import (
 )
 from canhacker.models import CanFrame
 from canhacker.transport import MockTransport
-
-ID = {
-    b"V\r": b"VB_2020_11_10r\r",
-    b"VS\r": b"S0000000000000E89\r",
-    b"VH\r": b"H01\r",
-    b"L\r": b"pipvisicom_work\r",
-    b"P\r": b"AR09xF3ZoP\r",
-}
-
-
-def identity_handler(extra: dict | None = None,
-                     default: bytes | None = b"\r"):
-    """Handler answering identity commands; `extra`/`default` override."""
-    table = dict(ID)
-    if extra:
-        table.update(extra)
-
-    def handler(request: bytes) -> bytes | None:
-        for prefix, response in table.items():
-            if request.startswith(prefix):
-                return response
-        return default
-
-    return handler
-
-
-def connected_session(handler=None, extra: dict | None = None) -> DeviceSession:
-    if handler is None:
-        handler = identity_handler(extra=extra)
-    session = DeviceSession(MockTransport(handler=handler))
-    session.connect(timeout=0.5)
-    return session
-
+from tests.helpers import ID, connected_session, identity_handler
 
 # ------------------------------------------------------------- connect
 
@@ -56,7 +24,7 @@ def test_connect_reads_identity():
     t = MockTransport(handler=identity_handler())
     s = DeviceSession(t)
     ident = s.connect(timeout=0.5)
-    assert ident.firmware_version == "VB_2020_11_10r"
+    assert ident.firmware_version == "VG_23_11_2021"
     assert ident.serial_number == "0000000000000E89"
     assert ident.hardware is not None
     assert ident.hardware.family == 1

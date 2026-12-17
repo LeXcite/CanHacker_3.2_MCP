@@ -24,7 +24,7 @@ def test_mock_default_handler_acks_everything():
 def test_mock_custom_handler():
     def handler(request: bytes) -> bytes:
         if request.startswith(b"V\r"):
-            return b"VB_2020_11_10r\r"
+            return b"VG_23_11_2021\r"
         if request.startswith(b"VS\r"):
             return b"S0000000000000E89\r"
         if request.startswith(b"VH\r"):
@@ -34,7 +34,7 @@ def test_mock_custom_handler():
     t = MockTransport(handler=handler)
     t.open()
     t.write(b"V\r")
-    assert t.read(0.1) == b"VB_2020_11_10r\r"
+    assert t.read(0.1) == b"VG_23_11_2021\r"
     t.write(b"S1A\r")
     assert t.read(0.1) == b""
 

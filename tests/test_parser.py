@@ -29,9 +29,9 @@ def test_yes_is_yes():
 
 def test_version_response():
     # live device answer (no trailing CR -- firmware quirk, probe18)
-    r = parse_response(b"VB_2020_11_10r")
+    r = parse_response(b"VG_23_11_2021")
     assert r.kind == ResponseKind.VERSION
-    assert r.text == "VB_2020_11_10r"
+    assert r.text == "VG_23_11_2021"
     # spec example (2-channel device, with CR)
     r2 = parse_response(b"VG_01_12_2021\r")
     assert r2.kind == ResponseKind.VERSION

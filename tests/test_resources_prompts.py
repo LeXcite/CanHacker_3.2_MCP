@@ -11,10 +11,7 @@ import asyncio
 import json
 
 from canhacker.server import build_server
-from tests.test_server import FIXTURES, call, mock_state
-
-AUDI = FIXTURES / "audi_a3_ignition_off_v3.trc"
-MQB = FIXTURES / "vw_mqb_2010.dbc"
+from tests.helpers import AUDI, MQB, call, mock_state
 
 
 def _read(server, uri: str):
@@ -60,7 +57,7 @@ def test_device_info_resource_disconnected_and_connected():
     call(server, "device_connect", port="COM8")
     payload = json.loads(_read(server, "device://info").content)
     assert payload["connected"] is True
-    assert payload["identity"]["firmware_version"] == "VB_2020_11_10r"
+    assert payload["identity"]["firmware_version"] == "VG_23_11_2021"
 
 
 def test_protocol_spec_resource():

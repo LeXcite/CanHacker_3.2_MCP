@@ -4,7 +4,7 @@ from __future__ import annotations
 from canhacker.device import DeviceSession
 from canhacker.selftest import run_loopback
 from canhacker.transport import MockTransport
-from tests.test_device_session import ID, connected_session, identity_handler
+from tests.helpers import ID, connected_session, identity_handler
 
 
 def loopback_echo(request: bytes):

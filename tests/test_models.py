@@ -161,12 +161,12 @@ def test_hardware_id_bad_input():
 
 def test_device_identity():
     ident = DeviceIdentity(
-        firmware_version="VB_2020_11_10r",
+        firmware_version="VG_23_11_2021",
         serial_number="0000000000000E89",
         hardware=HardwareId.parse("H01"),
         label="pipvisicom_work",
         pass_key="AR09xF3ZoP",
     )
-    assert ident.firmware_version == "VB_2020_11_10r"
+    assert ident.firmware_version == "VG_23_11_2021"
     assert ident.hardware.can_fd is False
     assert ident.label == "pipvisicom_work"
