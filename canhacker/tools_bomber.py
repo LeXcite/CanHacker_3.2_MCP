@@ -36,7 +36,15 @@ def _build_config(channel: int, id_start: int, id_end: int,
 
 
 class BomberRun:
-    """Background sweep state: thread + progress counters."""
+    """Background sweep state: thread + progress counters.
+
+    ``done``/``report``/``error`` are shared between the sweep worker
+    thread and caller threads polling ``status()``; the internal lock
+    keeps every status() a consistent snapshot even without the GIL's
+    accidental atomics (free-threaded builds). ``total``/``config``
+    are immutable after construction; ``_stop`` is a thread-safe
+    Event; ``_thread`` is written once by ``start()``.
+    """
 
     def __init__(self, session, config: BomberConfig) -> None:
         self._session = session
@@ -48,6 +56,8 @@ class BomberRun:
         self.done = 0
         self.report: BomberReport | None = None
         self.error: str | None = None
+        #: guards done/report/error (status snapshot + worker publish)
+        self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -62,15 +72,20 @@ class BomberRun:
         self._thread.start()
 
     def _progress(self, done: int, total: int) -> None:
-        self.done = done
+        with self._lock:
+            self.done = done
 
     def _run(self) -> None:
         try:
-            self.report = run_bomber(
+            report = run_bomber(
                 self._session, self.config, progress=self._progress,
                 send_timeout=_SWEEP_SEND_TIMEOUT, stop_event=self._stop)
         except Exception as exc:               # noqa: BLE001
-            self.error = str(exc)
+            with self._lock:
+                self.error = str(exc)
+        else:
+            with self._lock:
+                self.report = report
 
     def stop(self, timeout: float = 2.0) -> bool:
         """Signal the sweep to stop between IDs.
@@ -78,6 +93,9 @@ class BomberRun:
         Returns True when the thread is confirmed stopped, False
         when the join timed out (the sweep thread is still alive --
         ``bomber_start`` refuses to double-thread in that case).
+
+        The join stays OUTSIDE the lock: the worker still needs the
+        lock to publish its report while the join waits for it.
         """
         self._stop.set()
         if self._thread is not None:
@@ -86,19 +104,24 @@ class BomberRun:
         return True
 
     def status(self) -> dict:
+        with self._lock:      # one consistent snapshot (cycle 43)
+            running = self.running
+            done = self.done
+            report = self.report
+            error = self.error
         return {
-            "running": self.running,
-            "done": self.done,
+            "running": running,
+            "done": done,
             "total": self.total,
             "config": self.config.to_dict(),
-            "found_ids": (self.report.found_ids if self.report else []),
+            "found_ids": (report.found_ids if report else []),
             # the error path must flip ``finished`` too -- the
             # bomber_sweep prompt tells the agent to poll until then
-            "finished": (self.report is not None
-                         or self.error is not None),
-            "duration_s": (self.report.duration_s if self.report
+            "finished": (report is not None
+                         or error is not None),
+            "duration_s": (report.duration_s if report
                            else None),
-            "error": self.error,
+            "error": error,
         }
 
 

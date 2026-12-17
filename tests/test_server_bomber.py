@@ -1,6 +1,7 @@
 """Bomber MCP tool tests (test_server split, cycle L)."""
 import threading
 import time
+from typing import Self
 
 from canhacker.device import DeviceSession
 from canhacker.harness import ServerState
@@ -50,7 +51,7 @@ class _CountingLock:
         self._inner = threading.Lock()
         self.acquisitions: list[bool] = []
 
-    def __enter__(self) -> "_CountingLock":
+    def __enter__(self) -> Self:
         self._inner.acquire()
         self.acquisitions.append(True)
         return self
