@@ -201,3 +201,7 @@ Coverage gate: 80%+ (currently 96%).
 Docs: `docs/reference/device-session.md` (live probe evidence),
 `docs/reference/text-protocol-ru.txt` (protocol spec),
 `docs/mcp.plan.md` (plan), `TODO.md` (task list).
+
+## License
+
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 LeXcite.

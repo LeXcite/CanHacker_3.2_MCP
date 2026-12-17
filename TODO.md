@@ -265,8 +265,9 @@ Deferred items found by the three reviews + the consolidated plan:
 - [ ] LIN channel abstraction (F11): DeviceSession/tools are indexed
       by channel 1/2 only; a LIN module would need a bus-type
       dimension (P6S.1). Plan-only until a LIN module is installed.
-- [ ] LICENSE file [U]: repo has no LICENSE yet — user's choice
-      (MIT is the default suggestion).
+- [x] LICENSE file [U]: DONE -- MIT, Copyright 2026 LeXcite; the
+      user created the GitHub repo with the LICENSE (Initial commit
+      `70ff13c`), it lands in the local tree on the publish rebase.
 - [ ] BomberRun internal lock: benign under the GIL today; revisit if
       bomber_status ever races a stop from two threads.
 - [ ] COM sniffing (P0.7) and the RE remnants (P1.x, P1.7 fw2 magic)
