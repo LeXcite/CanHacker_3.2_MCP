@@ -24,8 +24,10 @@ canhacker
 ## OpenCode registration
 
 Project config (`opencode.json` in the repo root), OpenCode V2 form
-(`mcp.servers`; the server connects automatically, `disabled: true`
-would keep it configured but unconnected):
+(`mcp.servers`). The server is registered **disabled by default** --
+it is on-demand: flip `disabled` to `false` to start it (OpenCode
+hot-reloads the config and spawns the process within seconds; the
+tool catalog updates live), back to `true` to stop it:
 
 ```json
 {
@@ -34,7 +36,8 @@ would keep it configured but unconnected):
     "servers": {
       "canhacker": {
         "type": "local",
-        "command": ["python", "-m", "canhacker"]
+        "command": ["python", "-m", "canhacker"],
+        "disabled": true
       }
     }
   }

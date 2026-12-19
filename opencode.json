@@ -4,7 +4,8 @@
     "servers": {
       "canhacker": {
         "type": "local",
-        "command": ["python", "-m", "canhacker"]
+        "command": ["python", "-m", "canhacker"],
+        "disabled": true
       }
     }
   }

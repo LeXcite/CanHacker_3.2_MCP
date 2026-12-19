@@ -314,8 +314,9 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   is split per family (`tests/test_server_<family>.py`) with the
   shared fixtures in `tests/helpers.py` (cycle 40).
   OpenCode registration: repo-root `opencode.json` (local MCP,
-  V2 form `mcp.servers.canhacker`, migrated 2026-12-17; config
-  changes apply live -- OpenCode restarted the server on save).
+  V2 form `mcp.servers.canhacker`, migrated 2026-12-17;
+  `disabled: true` on-demand default since 2026-12-19 -- see the
+  lifecycle note below; config changes apply live).
   Stdio smoke: `spikes/mcp_stdio_smoke.py` (PASS: initialize ->
   tools -> call). Live E2E (P7.7, via MCP tools only): connect ->
   configure -> open -> send -> capture+save trace -> read back ->
@@ -324,22 +325,44 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   Ops note: to reload server code in a live OpenCode session, kill the
   `python -m canhacker` processes; OpenCode respawns on the next tool
   call (COM8 is freed with the process).
-  MCP lifecycle (verified 2026-12-17): OpenCode spawns the local
-  server when the project directory opens (parent = the opencode
-  service; two python processes per server = Windows shim + child,
-  ONE instance) and closes it with the last directory / `/mcps`
-  disconnect. An idle server costs ~0 CPU (0.0000 s over 5 s, ~86 MB
-  RAM) and holds NO port: COM8 opens only on `device_connect` and is
-  freed by `device_disconnect` (or process death) -- while connected
-  an external COM8 open fails, after disconnect it succeeds. Nothing
-  auto-connects at startup; TxEngine/BomberRun threads exist only
-  after their start tools and stop on disconnect (MED-8 order).
+  MCP lifecycle (VERIFIED 2026-12-19, supersedes the 12-17 claim):
+  the server is ON-DEMAND -- `opencode.json` carries
+  `"disabled": true`, so opening the project does NOT start it.
+  Toggle = edit `disabled` in `opencode.json`; the config
+  hot-reload (`config.updated` event) spawns/kills the python
+  process within seconds and updates the live Code Mode catalog +
+  server instructions without a session restart (both directions
+  verified: false -> PID pair spawned by the service, tools
+  callable via `tools["canhacker"]`; true -> process gone, catalog
+  entry dropped). Agent rule: set `disabled: false` when the user
+  asks for device work, back to `true` when done. Background
+  context: the opencode service (`opencode-cli serve --service`,
+  port 28894) is a daemon that survives closing the desktop
+  client; the Telegram bot (Startup: OpenCodeTelegramBot.cmd)
+  keeps it alive from PC boot. Project locations load on open and
+  are evicted after ~1 h idle (`location services evicted`), which
+  tears down their per-location MCP processes (backstop if a
+  toggle-off is forgotten). Two python processes per server =
+  Windows shim + child, ONE instance. An idle server costs ~0 CPU
+  (0.0000 s over 5 s, ~86 MB RAM) and holds NO port: COM8 opens
+  only on `device_connect` and is freed by `device_disconnect` (or
+  process death) -- while connected an external COM8 open fails,
+  after disconnect it succeeds. Nothing auto-connects at startup;
+  TxEngine/BomberRun threads exist only after their start tools and
+  stop on disconnect (MED-8 order).
   Test runner: `python -m pytest` from repo root (conftest.py sets
   sys.path).
 - **DECIDED (user, "делай как будет лучше"):** bomber scripting = agent
   discretion -> adopt the plan's recommendation: **declarative-first**
   (ID sweep + data patterns cover ~90%), JS engine (quickjs) kept as a
   Phase 6.5 escape hatch.
+- **DECIDED (user, 2026-12-19): MCP on-demand** -- the canhacker
+  server starts only when the agent asks for it (`disabled: false`
+  in `opencode.json`, applied by config hot-reload) and is switched
+  off again when the device is not used (`disabled: true`, the
+  committed default): no lingering process after OpenCode closes,
+  no boot-time start. Mechanism + evidence: the lifecycle note in
+  "Package status" above.
 - pyserial 3.5 already installed in the system Python 3.14.6.
 - Plan document: `docs/mcp.plan.md` (planner agent output, ends with WAITING
   FOR CONFIRMATION). TODO list: `TODO.md`.

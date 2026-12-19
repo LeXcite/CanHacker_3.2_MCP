@@ -15,6 +15,17 @@ the final answer), and the BomberRun internal lock is implemented
   snapshot (free-threading-safe); the sweep worker publishes under
   the lock, the stop-join stays outside it (no deadlock).
 
+### Changed
+
+- MCP on-demand lifecycle (user decision 2026-12-19):
+  `opencode.json` ships `"disabled": true` -- opening the project no
+  longer starts the server. Toggling `disabled` hot-reloads the
+  config: the python process spawns/stops within seconds and the
+  Code Mode catalog + server instructions update live (verified both
+  directions 2026-12-19). The agent enables it when device work is
+  requested and disables it when done; idle locations still evict
+  after ~1 h as a backstop.
+
 ### Decided (docs)
 
 - Firmware flashing stays with the native UBT utility — no
