@@ -240,3 +240,15 @@ def test_build_watchdog_end_to_end():
     wd.check_once()
     assert exits == [0]
     assert state.session is None
+
+
+def test_build_watchdog_reads_env_timeout(monkeypatch):
+    """main() passes no timeout -- build_watchdog must read the env."""
+    monkeypatch.setenv(ENV_IDLE_TIMEOUT, "20")
+    clock = FakeClock()
+    state = mock_state()
+    exits = []
+    wd = build_watchdog(state, exit_fn=exits.append, clock=clock)
+    clock.advance(20.0)
+    wd.check_once()
+    assert exits == [0]
