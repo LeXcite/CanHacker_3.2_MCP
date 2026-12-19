@@ -21,7 +21,7 @@ def register_filters_tools(server: MCPServer,
                            state: ServerState) -> None:
 
     @server.tool()
-    @guard
+    @guard(state)
     def filter_configure(
         channel: int,
         hw: list[dict] | None = None,
@@ -76,7 +76,7 @@ def register_filters_tools(server: MCPServer,
                 "device_commands": len(commands)}
 
     @server.tool()
-    @guard
+    @guard(state)
     def filters_status() -> dict:
         """Current per-channel filter combination (JSON shape)."""
         return {"filters": {str(channel):
@@ -84,7 +84,7 @@ def register_filters_tools(server: MCPServer,
                             for channel in (1, 2)}}
 
     @server.tool()
-    @guard
+    @guard(state)
     def filter_save(path: str) -> dict:
         """Save the whole filter set to a JSON file."""
         Path(path).write_text(state.filters.to_json(),
@@ -92,7 +92,7 @@ def register_filters_tools(server: MCPServer,
         return {"saved": path}
 
     @server.tool()
-    @guard
+    @guard(state)
     def filter_load(path: str) -> dict:
         """Load a filter set from a JSON file (replaces current).
 

@@ -21,7 +21,7 @@ def register_trace_tools(server: MCPServer,
                          state: ServerState) -> None:
 
     @server.tool()
-    @guard
+    @guard(state)
     def trace_read(path: str, offset: int = 0, limit: int = 50) -> dict:
         """Read a TEXT v2/v3 trace: header plus a page of rows."""
         check_paging(offset, limit)
@@ -35,7 +35,7 @@ def register_trace_tools(server: MCPServer,
         }
 
     @server.tool()
-    @guard
+    @guard(state)
     def trace_query(
         path: str,
         ids: list[int] | None = None,
@@ -59,7 +59,7 @@ def register_trace_tools(server: MCPServer,
                 "count": len(rows)}
 
     @server.tool()
-    @guard
+    @guard(state)
     def trace_write(path: str, frames: list[dict]) -> dict:
         """Write frames to a TEXT v3 trace file.
 

@@ -4,6 +4,11 @@ Assembles the canhacker stack as MCP tools: device session
 (connect/channels/send/receive/capture), traces (read/query/write),
 and DBC decoding (registry/index/decode).
 
+Lifecycle: the server is registered enabled; an idle watchdog
+(CANHACKER_IDLE_TIMEOUT_S, default 600 s) shuts it down when no
+tool call arrives, and OpenCode respawns it lazily on the next
+call -- nothing lingers between tasks.
+
 Run:  python -m canhacker
 """
 from __future__ import annotations
@@ -11,6 +16,7 @@ from __future__ import annotations
 from mcp.server.mcpserver import MCPServer
 
 from .harness import ServerState
+from .idle import build_watchdog
 from .prompts import register_prompts
 from .resources import register_resources
 from .tools_bomber import register_bomber_tools
@@ -40,6 +46,11 @@ firmware upgrades.
 
 Every tool returns {"ok": true, ...} or
 {"ok": false, "error": ..., "error_type": ...}.
+
+Lifecycle: the server exits itself after the idle timeout passes
+with no tool calls (default ~10 min, CANHACKER_IDLE_TIMEOUT_S); the
+next tool call transparently respawns it (~1 s). Device sessions do
+not survive the exit -- call device_connect again.
 """
 
 
@@ -69,4 +80,9 @@ def build_server(state: ServerState | None = None) -> MCPServer:
 
 
 def main() -> None:
-    build_server().run(transport="stdio")
+    state = ServerState()
+    server = build_server(state)
+    watchdog = build_watchdog(state)
+    state.attach_idle_watchdog(watchdog)
+    watchdog.start()
+    server.run(transport="stdio")

@@ -39,7 +39,7 @@ def register_dbc_tools(server: MCPServer,
                        state: ServerState) -> None:
 
     @server.tool()
-    @guard
+    @guard(state)
     def dbc_load(path: str) -> dict:
         """Load a DBC file into the registry (idempotent by path)."""
         db = _require(state, path)
@@ -48,14 +48,14 @@ def register_dbc_tools(server: MCPServer,
                 "messages": len(db.messages), "signals": signals}
 
     @server.tool()
-    @guard
+    @guard(state)
     def dbc_unload(path: str) -> dict:
         """Unload a DBC from the registry."""
         state.dbc.unload(path)
         return {"unloaded": True, "loaded": len(state.dbc.list())}
 
     @server.tool()
-    @guard
+    @guard(state)
     def dbc_list(path: str, offset: int = 0, limit: int = 100) -> dict:
         """List messages of a DBC (paged)."""
         check_paging(offset, limit)
@@ -67,7 +67,7 @@ def register_dbc_tools(server: MCPServer,
                 "total": len(db.messages)}
 
     @server.tool()
-    @guard
+    @guard(state)
     def dbc_message(path: str, frame_id: int | None = None,
                     name: str | None = None) -> dict:
         """One message with its full signal index."""
@@ -78,7 +78,7 @@ def register_dbc_tools(server: MCPServer,
                                         for signal in message.signals]}}
 
     @server.tool()
-    @guard
+    @guard(state)
     def dbc_decode(path: str, frame_id: int, data_hex: str) -> dict:
         """Decode one frame against a DBC (value tables resolved)."""
         db = _require(state, path)
@@ -86,7 +86,7 @@ def register_dbc_tools(server: MCPServer,
         return {"frame_id": frame_id, "decoded": decoded}
 
     @server.tool()
-    @guard
+    @guard(state)
     def dbc_decode_rows(path: str, dbc_path: str,
                         limit: int | None = None) -> dict:
         """Decode trace rows against a DBC.
@@ -107,7 +107,7 @@ def register_dbc_tools(server: MCPServer,
         return {"rows": decoded_rows, "count": len(decoded_rows)}
 
     @server.tool()
-    @guard
+    @guard(state)
     def dbc_crc_template(data_hex: str, template: str = "sae_j1850",
                          counter_index: int = 44,
                          crc_index: int = 45) -> dict:

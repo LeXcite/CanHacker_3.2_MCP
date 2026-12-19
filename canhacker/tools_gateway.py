@@ -21,7 +21,7 @@ def register_gateway_tools(server: MCPServer,
                            state: ServerState) -> None:
 
     @server.tool()
-    @guard
+    @guard(state)
     def gateway_configure(channel: int, enabled: bool,
                           rule: int | None = None,
                           filters: list[dict] | None = None) -> dict:
@@ -57,7 +57,7 @@ def register_gateway_tools(server: MCPServer,
                 "device_commands": len(commands)}
 
     @server.tool()
-    @guard
+    @guard(state)
     def gateway_control(channel: int, on: bool) -> dict:
         """Start/stop forwarding for a source channel (P6.4).
 
@@ -78,7 +78,7 @@ def register_gateway_tools(server: MCPServer,
                 "device_commands": programmed}
 
     @server.tool()
-    @guard
+    @guard(state)
     def gateway_status() -> dict:
         """Current forwarding rules for both source channels."""
         return {"gateway": {str(channel):
@@ -86,7 +86,7 @@ def register_gateway_tools(server: MCPServer,
                             for channel in (1, 2)}}
 
     @server.tool()
-    @guard
+    @guard(state)
     def gateway_save(path: str) -> dict:
         """Save the whole gateway config to a JSON file (CBA parity)."""
         Path(path).write_text(state.gateway.to_json(),
@@ -94,7 +94,7 @@ def register_gateway_tools(server: MCPServer,
         return {"saved": path}
 
     @server.tool()
-    @guard
+    @guard(state)
     def gateway_load(path: str) -> dict:
         """Load a gateway config from JSON (replaces current).
 

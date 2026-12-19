@@ -63,7 +63,7 @@ def register_device_tools(server: MCPServer,
                           state: ServerState) -> None:
 
     @server.tool()
-    @guard
+    @guard(state)
     def device_connect(port: str = "COM8", timeout: float = 2.0) -> dict:
         """Connect to the CAN-Hacker device and read its identity.
 
@@ -85,7 +85,7 @@ def register_device_tools(server: MCPServer,
                 "applied_commands": applied}
 
     @server.tool()
-    @guard
+    @guard(state)
     def device_disconnect() -> dict:
         """Close the device session (halts TX/bomber background threads).
 
@@ -112,7 +112,7 @@ def register_device_tools(server: MCPServer,
         return {"was_connected": was_connected}
 
     @server.tool()
-    @guard
+    @guard(state)
     def device_status() -> dict:
         """Session state, identity, and per-channel states."""
         if state.session is None:
@@ -136,7 +136,7 @@ def register_device_tools(server: MCPServer,
         }
 
     @server.tool()
-    @guard
+    @guard(state)
     def device_registration(timeout: float = 1.0) -> dict:
         """Read the device-side registration label and pass (L/P).
 
@@ -150,7 +150,7 @@ def register_device_tools(server: MCPServer,
         return {"label": label, "pass": pass_key}
 
     @server.tool()
-    @guard
+    @guard(state)
     def channel_configure(
         channel: int,
         speed_index: int | None = None,
@@ -177,7 +177,7 @@ def register_device_tools(server: MCPServer,
         return {"channel": channel, "applied": applied}
 
     @server.tool()
-    @guard
+    @guard(state)
     def channel_open(channel: int, listen: bool = False) -> dict:
         """Open a channel (``listen=True`` for silent/listen-only)."""
         session = state.require_session()
@@ -189,7 +189,7 @@ def register_device_tools(server: MCPServer,
                 "state": session.channel_state(channel).value}
 
     @server.tool()
-    @guard
+    @guard(state)
     def channel_close(channel: int) -> dict:
         """Close a channel; configuration commands work again after."""
         session = state.require_session()
@@ -198,7 +198,7 @@ def register_device_tools(server: MCPServer,
                 "state": session.channel_state(channel).value}
 
     @server.tool()
-    @guard
+    @guard(state)
     def can_send(
         channel: int,
         frame_id: int,
@@ -233,7 +233,7 @@ def register_device_tools(server: MCPServer,
         return {"sent": frame_dict(frame)}
 
     @server.tool()
-    @guard
+    @guard(state)
     def can_receive(timeout: float = 1.0) -> dict:
         """Return the next received frame, or null when the bus is quiet."""
         session = state.require_session()
@@ -241,7 +241,7 @@ def register_device_tools(server: MCPServer,
         return {"frame": frame_dict(frame) if frame is not None else None}
 
     @server.tool()
-    @guard
+    @guard(state)
     def capture(duration: float = 5.0, max_frames: int | None = None,
                 aggregate: bool = False,
                 save_as: str | None = None) -> dict:
@@ -293,7 +293,7 @@ def register_device_tools(server: MCPServer,
         return payload
 
     @server.tool()
-    @guard
+    @guard(state)
     def bus_stats(reset: bool = False) -> dict:
         """Per-channel RX/TX/error counters for this session.
 
@@ -308,7 +308,7 @@ def register_device_tools(server: MCPServer,
         return {"stats": stats}
 
     @server.tool()
-    @guard
+    @guard(state)
     def selftest(speed_index: int = 10, repeat: int = 3,
                  frame_id: int = 0x123, data_hex: str = "DEADBEEF",
                  timeout: float = 2.0, terminator: bool = True) -> dict:
@@ -337,7 +337,7 @@ def register_device_tools(server: MCPServer,
                 "diagnostics": list(report.diagnostics)}
 
     @server.tool()
-    @guard
+    @guard(state)
     def transmit_start(tasks: list[dict], replace: bool = True) -> dict:
         """Start periodic TX tasks on a background thread (P3.5).
 
@@ -374,7 +374,7 @@ def register_device_tools(server: MCPServer,
         return {"running": engine.running, "tasks": engine.status()}
 
     @server.tool()
-    @guard
+    @guard(state)
     def transmit_status() -> dict:
         """Progress of the current TX task set (sent counts, errors)."""
         engine = state.transmit
@@ -384,7 +384,7 @@ def register_device_tools(server: MCPServer,
                 "error": engine.error}
 
     @server.tool()
-    @guard
+    @guard(state)
     def transmit_stop() -> dict:
         """Stop the TX thread; task progress stays readable via status.
 

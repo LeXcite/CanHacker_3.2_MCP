@@ -15,7 +15,7 @@ def register_firmware_tools(server: MCPServer,
                             state: ServerState) -> None:
 
     @server.tool()
-    @guard
+    @guard(state)
     def firmware_list(directory: str | None = None) -> dict:
         """List .fw/.fw2 firmware packages with parsed headers (P6.5).
 

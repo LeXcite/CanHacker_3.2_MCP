@@ -129,7 +129,7 @@ def register_bomber_tools(server: MCPServer,
                           state: ServerState) -> None:
 
     @server.tool()
-    @guard
+    @guard(state)
     def bomber_sweep(channel: int, id_start: int, id_end: int,
                      direction: str = "up", step: int = 1, dlc: int = 8,
                      data_hex: str = "", pattern: str = "zeros",
@@ -154,7 +154,7 @@ def register_bomber_tools(server: MCPServer,
                 "config": config.to_dict()}
 
     @server.tool()
-    @guard
+    @guard(state)
     def bomber_start(channel: int, id_start: int, id_end: int,
                      direction: str = "up", step: int = 1, dlc: int = 8,
                      data_hex: str = "", pattern: str = "zeros",
@@ -177,7 +177,7 @@ def register_bomber_tools(server: MCPServer,
                 "config": config.to_dict()}
 
     @server.tool()
-    @guard
+    @guard(state)
     def bomber_status() -> dict:
         """Progress of the background sweep (done/total, found IDs)."""
         run = state.bomber
@@ -188,7 +188,7 @@ def register_bomber_tools(server: MCPServer,
         return run.status()
 
     @server.tool()
-    @guard
+    @guard(state)
     def bomber_stop() -> dict:
         """Stop the background sweep between IDs; status stays readable."""
         run = state.bomber

@@ -23,6 +23,7 @@ from .transmit import TxEngine
 from .transport import SerialTransport, TransportError
 
 if TYPE_CHECKING:
+    from .idle import IdleWatchdog  # cycle-breaker: idle imports harness
     from .tools_bomber import BomberRun  # cycle-breaker: types only
 
 
@@ -52,6 +53,10 @@ class ServerState:
         # rule: state.lock is always taken BEFORE engine/session
         # locks -- no code path takes them in the other order.
         self.lock = threading.RLock()
+        # Idle watchdog (cycle 44): attached by main() before the
+        # server runs; touch() is a no-op without it, so tool tests
+        # that build a server directly never need one.
+        self._idle_watchdog: IdleWatchdog | None = None
 
     def make_session(self, port: str) -> DeviceSession:
         return self._session_factory(port)
@@ -61,6 +66,26 @@ class ServerState:
             raise DeviceError(
                 "no device session -- call device_connect first")
         return self.session
+
+    def attach_idle_watchdog(self, watchdog: IdleWatchdog) -> None:
+        self._idle_watchdog = watchdog
+
+    def touch(self) -> None:
+        """Record activity; forwards to the watchdog when attached."""
+        watchdog = self._idle_watchdog
+        if watchdog is not None:
+            watchdog.touch()
+
+    def is_busy(self) -> bool:
+        """True while a transmit task or bomber run is active.
+
+        Lock-free read: the running properties only check thread
+        liveness, so the state-lock ordering rule is not involved.
+        """
+        transmit = self.transmit
+        bomber = self.bomber
+        return ((transmit is not None and transmit.running)
+                or (bomber is not None and bomber.running))
 
 
 def _default_session_factory(port: str) -> DeviceSession:
@@ -123,11 +148,29 @@ def check_paging(offset: int, limit: int) -> None:
         raise ValueError(f"limit must be >= 0, got {limit}")
 
 
-def guard(fn: Callable) -> Callable:
-    """Wrap a tool: dict payload -> ok envelope; domain error -> fail."""
+def guard(
+    target: Callable | ServerState,
+    state: ServerState | None = None,
+) -> Callable:
+    """Wrap a tool: dict payload -> ok envelope; domain error -> fail.
 
+    Bare (``@guard``) or bound to state (``@guard(state)``): the
+    bound form records activity on every call, so the idle watchdog
+    (cycle 44) does not fire while the server is in use.
+    """
+    if isinstance(target, ServerState):
+        def decorate(fn: Callable) -> Callable:
+            return _guarded(fn, target)
+
+        return decorate
+    return _guarded(target, state)
+
+
+def _guarded(fn: Callable, state: ServerState | None) -> Callable:
     @wraps(fn)
     def wrapper(*args: Any, **kwargs: Any) -> dict:
+        if state is not None:
+            state.touch()
         try:
             return ok(**fn(*args, **kwargs))
         except GUARDED_ERRORS as error:
