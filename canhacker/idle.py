@@ -154,8 +154,12 @@ def build_watchdog(
     clock: Callable[[], float] = time.monotonic,
     check_interval: float = 30.0,
 ) -> IdleWatchdog:
-    """Wire the state-scoped watchdog (the main() entry point)."""
-    timeout = (DEFAULT_IDLE_TIMEOUT_S if timeout_s is None
+    """Wire the state-scoped watchdog (the main() entry point).
+
+    Without an explicit ``timeout_s`` the CANHACKER_IDLE_TIMEOUT_S
+    env override applies (default 600 s) -- main() passes nothing.
+    """
+    timeout = (idle_timeout_from_env() if timeout_s is None
                else timeout_s)
     return IdleWatchdog(
         timeout,
