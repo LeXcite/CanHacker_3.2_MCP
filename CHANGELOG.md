@@ -1,15 +1,23 @@
 # Changelog
 
-## Unreleased (post-publish scope close + BomberRun lock)
+## Unreleased (post-publish scope close + BomberRun lock + idle watchdog)
 
 User decisions 2026-12-17 closed the remaining backlog: flashing
 stays with the native UBT utility (P6.6 dropped), the RE remnants
 are dropped (the live text-protocol driver + the 2021-12 spec are
-the final answer), and the BomberRun internal lock is implemented
-(cycle 43). 355 tests, 96% coverage, ruff clean.
+the final answer), the BomberRun internal lock is implemented
+(cycle 43), and the MCP manages its own runtime lifecycle
+(cycle 44). 375 tests, 96% coverage, ruff clean.
 
 ### Added
 
+- Idle watchdog (`canhacker/idle.py`, cycle 44): the server exits
+  itself after `CANHACKER_IDLE_TIMEOUT_S` (default 600 s) without
+  a tool call -- background runs halt (MED-8 order), the device
+  session closes, the process exits. Every tool call resets the
+  idle window (`guard(state)` -> `ServerState.touch()`); a running
+  transmit/bomber defers the exit. The next call respawns the
+  server lazily (~1.2 s, verified live 2026-12-20).
 - BomberRun internal lock: one `threading.Lock` guards
   `done`/`report`/`error`; `bomber_status` returns a consistent
   snapshot (free-threading-safe); the sweep worker publishes under
@@ -17,14 +25,14 @@ the final answer), and the BomberRun internal lock is implemented
 
 ### Changed
 
-- MCP on-demand lifecycle (user decision 2026-12-19):
-  `opencode.json` ships `"disabled": true` -- opening the project no
-  longer starts the server. Toggling `disabled` hot-reloads the
-  config: the python process spawns/stops within seconds and the
-  Code Mode catalog + server instructions update live (verified both
-  directions 2026-12-19). The agent enables it when device work is
-  requested and disables it when done; idle locations still evict
-  after ~1 h as a backstop.
+- MCP self-managed lifecycle (user decision 2026-12-20, supersedes
+  the 2026-12-19 toggle model): `opencode.json` ships
+  `"disabled": false` (committed default); the runtime switch lives
+  in the MCP itself. The AI's device task launches the server,
+  inactivity shuts it down automatically via the idle watchdog;
+  OpenCode respawns it lazily on the next tool call. `disabled:
+  true` remains a manual hard-off lever; idle locations still
+  evict after ~1 h as a backstop.
 
 ### Decided (docs)
 
@@ -35,6 +43,10 @@ the final answer), and the BomberRun internal lock is implemented
   payload RE (P1.7; fw2 magic `PLKZGH` unresolved) are dropped —
   the binary-dialect question stays unresolved by decision; the RE
   record lives in device-session.md.
+- MCP lifecycle (2026-12-20): the AI's device task launches the
+  server, inactivity shuts it down (idle watchdog, default
+  600 s); the runtime switch lives in the MCP itself, not in the
+  config toggle.
 
 ## Unreleased (fw 2.2.8.67 live batch)
 

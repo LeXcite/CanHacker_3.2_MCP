@@ -5,7 +5,7 @@
       "canhacker": {
         "type": "local",
         "command": ["python", "-m", "canhacker"],
-        "disabled": true
+        "disabled": false
       }
     }
   }

@@ -273,8 +273,8 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   - cantools 46 API gotchas: `Database.messages` (no `.db`);
     `Message.is_multiplexed` is True for EVERY message (unreliable) —
     count via `Signal.is_multiplexer` instead; `load_file(strict=)`.
-- **Package status (fw 2.2.8.67 live batch + review cycles 30-43,
-  355 tests, 96% cov, ruff clean; live self-test 3/3 + P3.9
+- **Package status (fw 2.2.8.67 live batch + review cycles 30-44,
+  375 tests, 96% cov, ruff clean; live self-test 3/3 + P3.9
   acceptance via MCP):**
   `canhacker/models.py` (frozen pydantic domain models),
   `protocol.py` (command builders per 2021-12 spec + probe-discovered
@@ -306,7 +306,7 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   `__main__.py` (stdio entry, `python -m canhacker` / console script
   `canhacker`).
   TDD evidence: `docs/releases/0.2.0/tdd.md` (cycles 1-18 + review
-  fix cycles 21-25 + consolidated cycles 30-41; FD seam:
+  fix cycles 21-25 + consolidated cycles 30-44; FD seam:
   `fd_speed_bps()` accessor, `can_send`/transmit specs forward
   `fd`/`brs`, capture report exposes `fd_bitrate_bps`; the `!O`/`!L`
   FD open modes stay unwired for good — no FD-capable device is in
@@ -315,7 +315,8 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   shared fixtures in `tests/helpers.py` (cycle 40).
   OpenCode registration: repo-root `opencode.json` (local MCP,
   V2 form `mcp.servers.canhacker`, migrated 2026-12-17;
-  `disabled: true` on-demand default since 2026-12-19 -- see the
+  `"disabled": false` committed default since 2026-12-20 -- the
+  server self-manages its lifecycle (idle watchdog), see the
   lifecycle note below; config changes apply live).
   Stdio smoke: `spikes/mcp_stdio_smoke.py` (PASS: initialize ->
   tools -> call). Live E2E (P7.7, via MCP tools only): connect ->
@@ -325,17 +326,20 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   Ops note: to reload server code in a live OpenCode session, kill the
   `python -m canhacker` processes; OpenCode respawns on the next tool
   call (COM8 is freed with the process).
-  MCP lifecycle (VERIFIED 2026-12-19, supersedes the 12-17 claim):
-  the server is ON-DEMAND -- `opencode.json` carries
-  `"disabled": true`, so opening the project does NOT start it.
-  Toggle = edit `disabled` in `opencode.json`; the config
-  hot-reload (`config.updated` event) spawns/kills the python
-  process within seconds and updates the live Code Mode catalog +
-  server instructions without a session restart (both directions
-  verified: false -> PID pair spawned by the service, tools
-  callable via `tools["canhacker"]`; true -> process gone, catalog
-  entry dropped). Agent rule: set `disabled: false` when the user
-  asks for device work, back to `true` when done. Background
+  MCP lifecycle (VERIFIED 2026-12-20, supersedes the 12-19
+  toggle model): the server is registered ENABLED
+  (`"disabled": false` committed default) and SELF-MANAGES its
+  runtime: an idle watchdog inside the server (`canhacker/idle.py`)
+  exits the process after `CANHACKER_IDLE_TIMEOUT_S` (default
+  600 s) without a tool call -- MED-8 halt of TxEngine/BomberRun,
+  device close, `os._exit`. The next tool call transparently
+  respawns it (lazy respawn by OpenCode, verified 1.2 s).
+  Every tool call touches the watchdog (`guard(state)` ->
+  `ServerState.touch()`); a running transmit/bomber defers the
+  exit (`is_busy`). `disabled: true` remains a manual hard-off
+  lever (catalog entry drops). Live demo 2026-12-20 (env=15):
+  spawned 00:23:50 -> self-exited before 00:24:50 -> tool call
+  respawned it in 1200 ms. Background
   context: the opencode service (`opencode-cli serve --service`,
   port 28894) is a daemon that survives closing the desktop
   client; the Telegram bot (Startup: OpenCodeTelegramBot.cmd)
@@ -356,13 +360,17 @@ the user's real recordings are **v3** (written by newer CarBUSAnalyzer):
   discretion -> adopt the plan's recommendation: **declarative-first**
   (ID sweep + data patterns cover ~90%), JS engine (quickjs) kept as a
   Phase 6.5 escape hatch.
-- **DECIDED (user, 2026-12-19): MCP on-demand** -- the canhacker
-  server starts only when the agent asks for it (`disabled: false`
-  in `opencode.json`, applied by config hot-reload) and is switched
-  off again when the device is not used (`disabled: true`, the
-  committed default): no lingering process after OpenCode closes,
-  no boot-time start. Mechanism + evidence: the lifecycle note in
-  "Package status" above.
+- **DECIDED (user, 2026-12-19): MCP on-demand** -- superseded
+  2026-12-20 by the self-managed lifecycle below (the toggle
+  lever survives as `disabled` only).
+- **DECIDED (user, 2026-12-20): MCP self-managed lifecycle** --
+  the AI's device task launches the server (registered enabled;
+  OpenCode respawns it lazily, ~1.2 s) and inactivity shuts it
+  down automatically (idle watchdog, `CANHACKER_IDLE_TIMEOUT_S`,
+  default 600 s): nothing lingers between tasks. The runtime
+  switch lives in the MCP itself, not in the config. Mechanism +
+  evidence: the lifecycle note in "Package status" above +
+  cycle 44 in tdd.md.
 - pyserial 3.5 already installed in the system Python 3.14.6.
 - Plan document: `docs/mcp.plan.md` (planner agent output, ends with WAITING
   FOR CONFIRMATION). TODO list: `TODO.md`.

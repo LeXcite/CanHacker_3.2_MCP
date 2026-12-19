@@ -237,3 +237,24 @@ P1.6, CBA frame RE P1.1, UBT RE P1.2, .fw payload P1.7 dropped —
 text protocol + 2021-12 spec is the final answer; binary dialect
 unresolved by decision); flashing stays with the native UBT utility
 (P6.6 dropped); counts synced 353 -> 355 (README/AGENTS/CHANGELOG).
+
+## Cycle 44 — Idle watchdog (self-managing lifecycle)
+
+User decision 2026-12-20: the MCP must own its runtime lifecycle —
+the AI's device task launches it, inactivity shuts it down
+automatically, nothing lingers between tasks. The runtime switch
+lives in the MCP itself, not in the config toggle.
+
+| Cycle | Commit | Change | RED evidence | GREEN evidence |
+|-------|--------|--------|--------------|----------------|
+| 44 | `daf8e3c`, `2f1a563` | `canhacker/idle.py`: `IdleWatchdog` (injectable clock/busy/exit; one-shot; busy defers), `idle_shutdown` (MED-8 halt of TxEngine/BomberRun + device close + `os._exit`), `CANHACKER_IDLE_TIMEOUT_S` env (default 600 s); `ServerState.touch()/is_busy()/attach_idle_watchdog()`; dual-form `guard` (`@guard(state)` touches on every call — all 39 tools rewired); `main()` wires the watchdog | `ModuleNotFoundError: canhacker.idle` (collection) | 21 tests; 374 passed |
+| 44 | `dcccdcb`, `645bdc9` | env wiring fix: `build_watchdog` reads `CANHACKER_IDLE_TIMEOUT_S` when `timeout_s is None` — the live demo (env=15) proved the override never applied (process survived the timeout) | `test_build_watchdog_reads_env_timeout`: `assert []` (watchdog used the 600 s default) | 22 tests; 375 passed |
+
+Live demo (2026-12-20, `opencode.json` env `CANHACKER_IDLE_TIMEOUT_S=15`):
+server spawned 00:23:50 → self-exited before 00:24:50 (first tick
+~+30 s, check interval 30 s) → `device_status` tool call respawned
+it in 1200 ms (`ok: true`). Full lifecycle verified through
+OpenCode: launch by task, idle self-exit, lazy respawn.
+
+Suite at cycle 44: **375 passed, 2 skipped, 96% coverage**, ruff
+clean. `idle.py` alone: 96%.

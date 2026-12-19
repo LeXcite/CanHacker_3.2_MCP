@@ -24,10 +24,12 @@ canhacker
 ## OpenCode registration
 
 Project config (`opencode.json` in the repo root), OpenCode V2 form
-(`mcp.servers`). The server is registered **disabled by default** --
-it is on-demand: flip `disabled` to `false` to start it (OpenCode
-hot-reloads the config and spawns the process within seconds; the
-tool catalog updates live), back to `true` to stop it:
+(`mcp.servers`). The server is registered **enabled** and manages
+its own lifecycle: an idle watchdog inside the server exits the
+process after `CANHACKER_IDLE_TIMEOUT_S` seconds without a tool
+call (default 600 s), and OpenCode respawns it lazily on the next
+call (~1 s). Nothing lingers between tasks. `"disabled": true`
+stays available as a manual hard-off lever:
 
 ```json
 {
@@ -37,7 +39,7 @@ tool catalog updates live), back to `true` to stop it:
       "canhacker": {
         "type": "local",
         "command": ["python", "-m", "canhacker"],
-        "disabled": true
+        "disabled": false
       }
     }
   }
@@ -196,7 +198,7 @@ Design notes:
 ## Development
 
 ```bash
-python -m pytest              # 355 tests (COM8 smoke skips w/o device)
+python -m pytest              # 375 tests (COM8 smoke skips w/o device)
 python -m pytest --cov=canhacker --cov-report=term
 python -m ruff check canhacker tests   # lint (dev extra)
 python spikes/mcp_stdio_smoke.py   # raw stdio JSON-RPC smoke
